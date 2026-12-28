@@ -1,0 +1,194 @@
+exercises:
+  '28.1':
+    docs:
+    - title: Nodes
+      url: https://kubernetes.io/docs/concepts/architecture/nodes/
+    hint: '`kubectl get nodes -o wide`.'
+    automated: true
+    solution: 'kubectl get nodes -o wide > answers/28-01-nodes.txt
+
+      cat answers/28-01-nodes.txt
+
+      '
+  '28.2':
+    docs:
+    - title: Safely drain a node
+      url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
+    hint: The status shows `SchedulingDisabled`.
+    automated: true
+    solution: 'kubectl uncordon cka-14d-worker2
+
+      '
+  '28.3':
+    docs:
+    - title: Safely drain a node
+      url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
+    hint: DaemonSet Pods and emptyDir data need their flags.
+    automated: true
+    solution: 'kubectl drain cka-14d-worker --ignore-daemonsets --delete-emptydir-data --force --timeout=180s
+      > answers/28-03-drain.txt
+
+      kubectl uncordon cka-14d-worker
+
+      '
+  '28.4':
+    docs:
+    - title: Static Pods
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
+    hint: Get onto the node with `kubectl debug node/...` and `chroot /host`. The kubelet picks the file
+      up by itself.
+    automated: true
+    solution: 'out=$(kubectl debug node/cka-14d-worker --profile=sysadmin --image=busybox:1.36 -- chroot
+      /host sh -c ''printf "apiVersion: v1\nkind: Pod\nmetadata:\n  name: ch8-web\n  namespace: cka-d28\nspec:\n  containers:\n  -
+      name: web\n    image: nginx:1.27\n" > /etc/kubernetes/manifests/ch8-web.yaml'' 2>&1)
+
+      p=$(echo "$out" | grep -o ''node-debugger-[a-z0-9-]*'' | head -1)
+
+      kubectl wait --for=jsonpath=''{.status.phase}''=Succeeded pod/$p --timeout=120s
+
+      kubectl logs $p
+
+      kubectl delete pod $p --wait=false
+
+      for i in $(seq 1 40); do kubectl get pod ch8-web-cka-14d-worker >/dev/null 2>&1 && break; sleep
+      3; done
+
+      kubectl wait --for=condition=Ready pod/ch8-web-cka-14d-worker --timeout=180s
+
+      '
+  '28.5':
+    docs:
+    - title: Operating etcd
+      url: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/
+    hint: etcdctl needs the endpoint, CA, certificate and key; you find them in the etcd static Pod manifest.
+    automated: true
+    solution: 'out=$(kubectl debug node/cka-14d-control-plane --profile=sysadmin --image=busybox:1.36
+      -- chroot /host sh -c ''mkdir -p /opt/cka-ch8 && etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt
+      --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key snapshot save
+      /opt/cka-ch8/snap.db'' 2>&1)
+
+      p=$(echo "$out" | grep -o ''node-debugger-[a-z0-9-]*'' | head -1)
+
+      kubectl wait --for=jsonpath=''{.status.phase}''=Succeeded pod/$p --timeout=120s
+
+      kubectl logs $p
+
+      kubectl delete pod $p --wait=false
+
+      '
+  '28.6':
+    docs:
+    - title: Operating etcd
+      url: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/
+    hint: Use `etcdutl snapshot status` with `--write-out=table` on the control plane, and save the output
+      here.
+    automated: true
+    solution: 'out=$(kubectl debug node/cka-14d-control-plane --profile=sysadmin --image=busybox:1.36
+      -- chroot /host sh -c ''etcdutl snapshot status /opt/cka-ch8/snap.db --write-out=table'' 2>&1)
+
+      p=$(echo "$out" | grep -o ''node-debugger-[a-z0-9-]*'' | head -1)
+
+      kubectl wait --for=jsonpath=''{.status.phase}''=Succeeded pod/$p --timeout=120s
+
+      kubectl logs $p > answers/28-06-status.txt
+
+      kubectl delete pod $p --wait=false
+
+      '
+  '28.7':
+    docs:
+    - title: Certificate management with kubeadm
+      url: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
+    hint: '`kubeadm certs` has a subcommand for this.'
+    automated: true
+    solution: 'out=$(kubectl debug node/cka-14d-control-plane --profile=sysadmin --image=busybox:1.36
+      -- chroot /host sh -c ''kubeadm certs check-expiration'' 2>&1)
+
+      p=$(echo "$out" | grep -o ''node-debugger-[a-z0-9-]*'' | head -1)
+
+      kubectl wait --for=jsonpath=''{.status.phase}''=Succeeded pod/$p --timeout=120s
+
+      kubectl logs $p > answers/28-07-certs.txt
+
+      kubectl delete pod $p --wait=false
+
+      '
+  '28.8':
+    docs:
+    - title: Adding Linux worker nodes
+      url: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/adding-linux-nodes/
+    hint: '`kubeadm token create` can print the whole command.'
+    automated: true
+    solution: 'out=$(kubectl debug node/cka-14d-control-plane --profile=sysadmin --image=busybox:1.36
+      -- chroot /host sh -c ''kubeadm token create --print-join-command'' 2>&1)
+
+      p=$(echo "$out" | grep -o ''node-debugger-[a-z0-9-]*'' | head -1)
+
+      kubectl wait --for=jsonpath=''{.status.phase}''=Succeeded pod/$p --timeout=120s
+
+      kubectl logs $p > answers/28-08-join.txt
+
+      kubectl delete pod $p --wait=false
+
+      '
+  '28.9':
+    docs:
+    - title: Upgrading kubeadm clusters
+      url: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/
+    hint: Run both commands on the node.
+    automated: true
+    solution: 'out=$(kubectl debug node/cka-14d-control-plane --profile=sysadmin --image=busybox:1.36
+      -- chroot /host sh -c ''kubeadm version; kubelet --version'' 2>&1)
+
+      p=$(echo "$out" | grep -o ''node-debugger-[a-z0-9-]*'' | head -1)
+
+      kubectl wait --for=jsonpath=''{.status.phase}''=Succeeded pod/$p --timeout=120s
+
+      kubectl logs $p > answers/28-09-versions.txt
+
+      kubectl delete pod $p --wait=false
+
+      '
+  '28.10':
+    docs:
+    - title: Kubelet configuration file
+      url: https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/
+    hint: The kubelet config file is `/var/lib/kubelet/config.yaml`.
+    automated: true
+    solution: 'out=$(kubectl debug node/cka-14d-worker --profile=sysadmin --image=busybox:1.36 -- chroot
+      /host sh -c ''grep staticPodPath /var/lib/kubelet/config.yaml'' 2>&1)
+
+      p=$(echo "$out" | grep -o ''node-debugger-[a-z0-9-]*'' | head -1)
+
+      kubectl wait --for=jsonpath=''{.status.phase}''=Succeeded pod/$p --timeout=120s
+
+      kubectl logs $p > answers/28-10-static-path.txt
+
+      kubectl delete pod $p --wait=false
+
+      '
+  '28.11':
+    docs:
+    - title: Operating etcd
+      url: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/
+    hint: Every step is covered by an earlier lesson of this chapter.
+    automated: true
+    solution: 'out=$(kubectl debug node/cka-14d-control-plane --profile=sysadmin --image=busybox:1.36
+      -- chroot /host sh -c ''mkdir -p /opt/cka-ch8 && etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt
+      --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key snapshot save
+      /opt/cka-ch8/final.db'' 2>&1)
+
+      p=$(echo "$out" | grep -o ''node-debugger-[a-z0-9-]*'' | head -1)
+
+      kubectl wait --for=jsonpath=''{.status.phase}''=Succeeded pod/$p --timeout=120s
+
+      kubectl logs $p
+
+      kubectl delete pod $p --wait=false
+
+      kubectl -n kube-system get pod etcd-cka-14d-control-plane -o jsonpath=''{.spec.containers[0].image}''
+      > answers/28-11-image.txt
+
+      kubectl label node cka-14d-worker2 ch8-checked=yes --overwrite
+
+      '

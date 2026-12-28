@@ -176,7 +176,15 @@
       "title": "RBAC, ServiceAccount và bảo mật",
       "exerciseCount": 11,
       "manualCount": 0
+    },
+    {
+      "day": 28,
+      "kind": "chapter",
+      "chapter": 8,
+      "title": "Cluster: node, drain, etcd, kubeadm",
+      "exerciseCount": 11,
+      "manualCount": 0
     }
   ],
-  "totalExercises": 332
+  "totalExercises": 343
 }

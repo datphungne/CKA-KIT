@@ -1,0 +1,209 @@
+{
+  "namespace": "cka-d28",
+  "tasks": [
+    {
+      "id": "28.1",
+      "title": "Know your nodes",
+      "checks": [
+        {
+          "type": "file",
+          "name": "28-01-nodes.txt",
+          "contains": [
+            "v1.",
+            "containerd"
+          ],
+          "words": [
+            "cka-14d-control-plane",
+            "cka-14d-worker",
+            "cka-14d-worker2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "28.2",
+      "title": "Bring a cordoned node back",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Node",
+          "name": "cka-14d-worker2",
+          "path": [
+            "metadata",
+            "name"
+          ],
+          "equals": "cka-14d-worker2"
+        },
+        {
+          "type": "missing_field",
+          "kind": "Node",
+          "name": "cka-14d-worker2",
+          "path": [
+            "spec",
+            "unschedulable"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "28.3",
+      "title": "Drain a node for maintenance",
+      "checks": [
+        {
+          "type": "file",
+          "name": "28-03-drain.txt",
+          "contains": [
+            "cka-14d-worker drained"
+          ]
+        },
+        {
+          "type": "missing_field",
+          "kind": "Node",
+          "name": "cka-14d-worker",
+          "path": [
+            "spec",
+            "unschedulable"
+          ]
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "movable"
+        }
+      ]
+    },
+    {
+      "id": "28.4",
+      "title": "Run a static Pod",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "ch8-web-cka-14d-worker"
+        }
+      ]
+    },
+    {
+      "id": "28.5",
+      "title": "Back up etcd",
+      "checks": [
+        {
+          "type": "node_file",
+          "node": "cka-14d-control-plane",
+          "path": "/opt/cka-ch8/snap.db"
+        }
+      ]
+    },
+    {
+      "id": "28.6",
+      "title": "Verify a snapshot",
+      "checks": [
+        {
+          "type": "file",
+          "name": "28-06-status.txt",
+          "contains": [
+            "HASH",
+            "REVISION",
+            "TOTAL KEYS"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "28.7",
+      "title": "Certificate expiry",
+      "checks": [
+        {
+          "type": "file",
+          "name": "28-07-certs.txt",
+          "contains": [
+            "apiserver",
+            "admin.conf",
+            "EXPIRES"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "28.8",
+      "title": "Print a join command",
+      "checks": [
+        {
+          "type": "file",
+          "name": "28-08-join.txt",
+          "contains": [
+            "kubeadm join",
+            "--token",
+            "--discovery-token-ca-cert-hash"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "28.9",
+      "title": "Before an upgrade, know the versions",
+      "checks": [
+        {
+          "type": "file",
+          "name": "28-09-versions.txt",
+          "contains": [
+            "kubeadm version",
+            "Kubernetes v1."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "28.10",
+      "title": "Read the kubelet configuration",
+      "checks": [
+        {
+          "type": "file",
+          "name": "28-10-static-path.txt",
+          "contains": [
+            "staticPodPath",
+            "/etc/kubernetes/manifests"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "28.11",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "node_file",
+          "node": "cka-14d-control-plane",
+          "path": "/opt/cka-ch8/final.db"
+        },
+        {
+          "type": "file",
+          "name": "28-11-image.txt",
+          "contains": [
+            "etcd:"
+          ]
+        },
+        {
+          "type": "field",
+          "kind": "Node",
+          "name": "cka-14d-worker2",
+          "path": [
+            "metadata",
+            "labels",
+            "ch8-checked"
+          ],
+          "equals": "yes"
+        },
+        {
+          "type": "missing_field",
+          "kind": "Node",
+          "name": "cka-14d-worker2",
+          "path": [
+            "spec",
+            "unschedulable"
+          ]
+        }
+      ]
+    }
+  ]
+}
