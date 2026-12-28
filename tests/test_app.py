@@ -52,7 +52,7 @@ def test_rejects_foreign_host_header():
     assert remote.get('/api/health').status_code == 400
 
 
-@pytest.mark.parametrize('day', range(1, 21))
+@pytest.mark.parametrize('day', range(1, 22))
 def test_every_day_serves_all_its_exercises(client, day):
     r = client.get(f'/api/day/{day}')
     assert r.status_code == 200
@@ -63,13 +63,15 @@ def test_every_day_serves_all_its_exercises(client, day):
 
 def test_curriculum_endpoint_reports_appended_exercises(client):
     body=client.get('/api/curriculum').json()
-    assert body['totalExercises']==253
+    assert body['totalExercises']==sum(d['exerciseCount'] for d in body['days'])
+    body['days']=[d for d in body['days'] if d.get('kind')!='chapter']
+    assert sum(d['exerciseCount'] for d in body['days'])==253
     assert len(body['days'])==20
     counts={item['day']:item['exerciseCount'] for item in body['days']}
     assert {d:counts[d] for d in (3,4,5,8,20)}=={3:14,4:13,5:19,8:13,20:14}
 
 
-@pytest.mark.parametrize('day', [0, 21, 99])
+@pytest.mark.parametrize('day', [0, 22, 99])
 def test_day_out_of_range(client, day):
     assert client.get(f'/api/day/{day}').status_code == 400
 
@@ -96,7 +98,7 @@ def test_actions_require_same_origin(client, headers):
 
 @pytest.mark.parametrize('payload', [
     {'action': 'rm -rf /', 'day': 1},
-    {'action': 'setup', 'day': 21},
+    {'action': 'setup', 'day': 22},
     {'action': 'setup', 'day': 0},
 ])
 def test_action_allow_list(client, payload):
@@ -145,7 +147,7 @@ def test_resources_report_disconnected_instead_of_empty(client, monkeypatch):
 
 @pytest.mark.parametrize('action', ['setup', 'verify', 'cleanup'])
 def test_action_scripts_exist_for_every_day(action):
-    for day in range(1, 21):
+    for day in range(1, 22):
         args = console.command_for(console.Action(action=action, day=day))
         assert args[0] == 'bash'
         assert console.ROOT.joinpath(args[1]).is_file()
@@ -197,7 +199,7 @@ def test_terminal_websocket_rejects_foreign_origin(client):
 
 def test_terminal_websocket_rejects_bad_day(client):
     with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect('/ws/terminal/21', headers={**WS_HOST, **ORIGIN}) as ws:
+        with client.websocket_connect('/ws/terminal/22', headers={**WS_HOST, **ORIGIN}) as ws:
             ws.receive_text()
     assert exc.value.code == 1008
 

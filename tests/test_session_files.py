@@ -79,7 +79,7 @@ def test_upgrading_existing_workspaces_keeps_learner_files_and_edits(tmp_path):
 
 
 def test_invalid_day_cannot_select_a_parent_directory():
-    for day in (0,21,-1):
+    for day in (0,22,-1):
         with pytest.raises(ValueError):session_files.workspace_root(day)
 
 

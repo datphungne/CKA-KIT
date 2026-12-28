@@ -1,0 +1,40 @@
+{
+  "namespace": "cka-d21",
+  "tasks": [
+    {
+      "id": "21.1",
+      "title": "Run your first Pod",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "web",
+          "expected": {
+            "metadata": {
+              "labels": {
+                "app": "web"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "nginx:1.27",
+                  "ports": [
+                    {
+                      "containerPort": 80
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "web"
+        }
+      ]
+    }
+  ]
+}

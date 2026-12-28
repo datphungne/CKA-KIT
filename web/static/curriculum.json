@@ -120,7 +120,15 @@
       "title": "CRDs & Operators",
       "exerciseCount": 14,
       "manualCount": 0
+    },
+    {
+      "day": 21,
+      "kind": "chapter",
+      "chapter": 1,
+      "title": "Kiến trúc, kubectl, YAML, Pod",
+      "exerciseCount": 1,
+      "manualCount": 0
     }
   ],
-  "totalExercises": 253
+  "totalExercises": 254
 }

@@ -7,7 +7,7 @@ import tempfile
 import yaml
 
 CONTEXT = 'kind-cka-14d'
-MAX_DAY = 20  # 14-day bootcamp + topic labs 15..20
+MAX_DAY = 21  # days 1..20, then chapters from 21
 CLUSTER = 'cka-14d'
 
 def run(args):

@@ -102,8 +102,10 @@ def test_original_workshops_are_retained_with_their_solutions_and_grading():
 
 def test_catalog_matches_hints_and_retains_every_original_exercise():
     catalog=load_catalog()
-    assert catalog['totalExercises']==sum(d['exerciseCount'] for d in catalog['days'])==253
-    for day in catalog['days']:
+    assert catalog['totalExercises']==sum(d['exerciseCount'] for d in catalog['days'])
+    old=[d for d in catalog['days'] if d.get('kind')!='chapter']
+    assert sum(d['exerciseCount'] for d in old)==253
+    for day in old:
         hints=load_hints(day['day'])
         assert day['exerciseCount']==len(hints)
         assert day['manualCount']==sum(not h['automated'] for h in hints.values())

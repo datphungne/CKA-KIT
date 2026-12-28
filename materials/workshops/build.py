@@ -544,6 +544,12 @@ TITLES=['Core Objects','Workloads & Scheduling','Services & Networking','Persist
         'etcd & Control Plane','Quotas & Autoscaling','Pod Design & Security','Advanced Networking',
         'Troubleshooting II','CRDs & Operators']
 
+def merge_catalog(generated_days, existing):
+    """Regenerate day entries while keeping hand-written chapter entries."""
+    days=generated_days+[d for d in existing.get('days',[]) if d.get('kind')=='chapter']
+    return {'bootcampDays':14,'days':days,'totalExercises':sum(d['exerciseCount'] for d in days)}
+
+
 def build():
     from coverage_labs import additions
     # Upgrade the formerly optional original networking exercise as well.
@@ -577,7 +583,9 @@ kubectl -n cka-d03 exec dns-client -- wget -T 5 -qO- http://api-svc:8080
         catalog.append({'day':day,'title':TITLES[day-1], 'exerciseCount':len(hints['exercises']),
                         'manualCount':sum(not item.get('automated',False) for item in hints['exercises'].values())})
     total=sum(d['exerciseCount'] for d in catalog)
-    (ROOT/'web/static/curriculum.json').write_text(json.dumps({'bootcampDays':14,'days':catalog,'totalExercises':total},indent=2)+'\n',encoding='utf-8')
+    target=ROOT/'web/static/curriculum.json'
+    merged=merge_catalog(catalog,json.loads(target.read_text(encoding='utf-8')))
+    target.write_text(json.dumps(merged,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
     workbook=ROOT/'WORKBOOK.md';intro=workbook.read_text(encoding='utf-8').split('\n---\n')[0].rstrip()
     coverage='[Curriculum coverage](CURRICULUM.md) maps every published competency. All 240 original exercises are retained; additional lessons follow exercise 12 on their respective days. Complete the kind lessons and the [required VM track](admin/vm/README.md); Day 05 exercises 13–19 run over SSH on separate VMs and are MANUAL in the web grader.'
     if '[Curriculum coverage]' in intro:

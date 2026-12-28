@@ -16,6 +16,8 @@ ROOT=Path(__file__).resolve().parents[1]
 def load_workshop(day):
     from safety import MAX_DAY
     if not 1<=int(day)<=MAX_DAY:raise ValueError('Invalid day')
+    from chapters import is_chapter
+    if is_chapter(int(day)):return {'namespace':f'cka-d{int(day):02d}-workshop','tasks':[]}
     data=json.loads((ROOT/'days'/f'day{int(day):02d}'/'workshop.json').read_text(encoding='utf-8'))
     if data['namespace']!=f'cka-d{int(day):02d}-workshop':raise ValueError('Invalid workshop namespace')
     from curriculum import exercise_count
