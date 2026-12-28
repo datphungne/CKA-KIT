@@ -1,13 +1,13 @@
 # CKA-KIT · Real Kubernetes Practice Console
 
-**14-day bootcamp + 6 topic labs · 370 hands-on CKA exercises · one local web console · a real Kubernetes cluster.**
+**Learn Kubernetes from your first Pod to CKA-style troubleshooting, on a real cluster running on your own machine.**
+10 chapters with lessons and graded labs (117 exercises) · 20 extra practice days (253 exercises) · one web console.
 
-**Curriculum coverage:** [Every published CKA competency is mapped to exercises](CURRICULUM.md).
-Complete the kind lessons **and** the [seven VM administration labs](admin/vm/README.md)
-for infrastructure, kubeadm init/join, HA, upgrades and node recovery. The VM labs
-appear as Day 05 exercises 13–19 and are explicitly MANUAL in the web grader.
+> **Tiếng Việt:** Bộ lab ôn CKA chạy trên máy bạn, dành cho người đã biết Linux và Docker nhưng chưa biết Kubernetes. Học theo 10 chương: tab **Kiến thức** (tiếng Việt) nằm ngay cạnh đề bài và terminal thật; bấm **Check lab** để chấm trên cluster. Đề bài viết bằng tiếng Anh, giống thi thật.
 
-Everything runs on your own machine. The console at `http://127.0.0.1:8765` drives **actual Kubernetes resources** in a disposable three-node [kind](https://kind.sigs.k8s.io/) cluster (Kubernetes v1.37, Calico CNI). The terminal is a real interactive Bash shell running `kubectl`, `helm` and `vim` — no simulated output, no cloud account, no hosting.
+The console at `http://127.0.0.1:8765` drives a disposable three-node [kind](https://kind.sigs.k8s.io/) cluster (Kubernetes v1.37, Calico CNI). The terminal is an interactive Bash shell with `kubectl`, `helm` and `vim`. No simulated output, no cloud account.
+
+This is an independent study project, not affiliated with or endorsed by the CNCF or the Linux Foundation. The exercises are original practice material, not real exam questions.
 
 ## Start with one command
 
@@ -26,25 +26,42 @@ cd CKA-KIT
 docker compose up --build        # or ./start.sh on Linux/macOS/WSL
 ```
 
-Open **http://127.0.0.1:8765**, pick a day and press **Create cluster & start** (first time only, ~3–5 minutes), then **Start Lab**.
+Open **http://127.0.0.1:8765**. The console opens on Chương 1. Press **Create cluster & start** (first time only, ~3–5 minutes), then **Start Lab**.
 
 ## Chapters: the zero-to-hero path
 
-Ten chapters (Chương 1–10, 117 exercises) form the path, and the console opens on Chương 1: architecture and Pods; Deployments and rollouts; configuration and Pod design; scheduling and resources; networking; storage; RBAC and security; cluster maintenance; Helm, Kustomize, CRDs and operators; troubleshooting. Each exercise has a **Kiến thức** tab (Vietnamese) beside **Task**. It assumes you know Linux and Docker, not Kubernetes. Days 01–20 stay available as extra practice. Mock exams for the new path are not written yet.
+| Chương | Topic | Exercises |
+| --- | --- | --- |
+| 1 | Architecture, kubectl, YAML, Pods | 11 |
+| 2 | Deployments, ReplicaSets, rollouts | 10 |
+| 3 | Configuration and Pod design | 11 |
+| 4 | Scheduling and resources | 12 |
+| 5 | Services, DNS, NetworkPolicy, Ingress, Gateway API | 13 |
+| 6 | Storage and StatefulSets | 11 |
+| 7 | RBAC, ServiceAccounts, Pod security | 11 |
+| 8 | Nodes, static Pods, etcd, kubeadm | 11 |
+| 9 | Helm, Kustomize, CRDs, operators | 13 |
+| 10 | Troubleshooting | 14 |
 
-Exercises that pass **Check lab** are recorded in `answers/progress.json` (the `cka-kit-answers` volume). They survive reloads and **End lab**; your workspace files still do not. `docker compose down -v` erases progress too.
+Take them in order. Each exercise has a **Kiến thức** tab beside **Task**, with commands, common mistakes, exam tips and links to the documentation you may open during the exam. Every exercise is graded automatically, and each chapter ends with a challenge.
 
-## Daily workflow
+Exercises that pass **Check lab** are recorded in `answers/progress.json` (the `cka-kit-answers` volume). They survive reloads and **End lab**; your workspace files do not. `docker compose down -v` erases progress too.
+
+Not included yet: mock exams for the chapter path. The practice days below contain three.
+
+## Working in a lab
 
 The practice screen shows one question on the left and a full-height terminal on the right. Use the numbered buttons or **Next / ←** to move between questions without reconnecting the terminal. **Mark for review** flags a question; review flags and results exist only in the current page session. Apart from the record of passed exercises, nothing is restored after a reload. Open **Lab library** to switch days, drag the divider to resize the panels, or use **⛶** to expand the terminal. **Check lab** grades all tasks for the selected day and shows PASS / FAIL / MANUAL on the question buttons. Use **End lab** to discard that day's resources, evidence and session results. Reset and diagnostics are in the **•••** menu.
 
-1. **Choose Day 01–14** (bootcamp) or a **Topic Lab 15–20** in the sidebar. All 240 original exercises are retained. Days 03/20 now have 14 exercises, Days 04/08 have 13, Day 05 has 19, and other days have 12. Exercises 1–5 use `cka-dXX`; kind workshops from exercise 6 onward use `cka-dXX-workshop`. The VM lessons (05.13–05.19) run separately over SSH; the Resources and Events tabs follow the selected exercise.
-2. **Start Lab** seeds both namespaces with that day's workloads and fault scenarios. Starting a day again discards its existing resources and evidence files.
+The steps below apply to chapters and practice days alike. Chapters keep everything in one namespace (`cka-d21` for Chương 1, up to `cka-d30` for Chương 10).
+
+1. **Choose a chapter**, a **Day 01–14** (bootcamp) or a **Topic Lab 15–20** in the sidebar. All 240 original exercises are retained. Days 03/20 now have 14 exercises, Days 04/08 have 13, Day 05 has 19, and other days have 12. Exercises 1–5 use `cka-dXX`; kind workshops from exercise 6 onward use `cka-dXX-workshop`. The VM lessons (05.13–05.19) run separately over SSH; the Resources and Events tabs follow the selected exercise.
+2. **Start Lab** seeds the namespaces with that day's workloads and fault scenarios. Starting a day again discards its existing resources and evidence files.
 3. **Solve in the terminal.** The shell opens with the day's namespace as default, `k=kubectl`, tab completion, `vim`, `helm` and `$do` (`--dry-run=client -o yaml`). Save evidence files under `/workspace/answers` (shared with the terminal only for the active lab; **End lab** deletes that day's files).
 4. **Resources / Events** tabs show live API data for the namespace. If the API is unreachable they say *Disconnected* instead of showing an empty list.
 5. **Stuck?** Every exercise has two levels of help under its description. **💡 Hint** shows links into the documentation you may open during the real exam (kubernetes.io/docs, helm.sh/docs, gateway-api.sigs.k8s.io — check the current Candidate Handbook) plus a one-line nudge. **🔑 Solution** shows a complete, commented reference answer with a Copy button. Solutions tagged **verified** are executed against the grader by the test suite.
 6. **Verify all tasks** runs `days/dayXX/verify.sh` against live cluster state and marks each task PASS / FAIL / MANUAL. Results of the current check are held in page memory; passed exercises are also recorded (see Chapters).
-7. **End lab** deletes both namespaces and the day's answer files, uncordons the workers and removes the Day 02 scheduling taint/label.
+7. **End lab** deletes the lab's namespaces and the day's answer files, uncordons the workers and removes the Day 02 scheduling taint/label.
 
 The entire learner `/workspace` belongs to the current day. Files such as `test.yaml`, hidden files, custom folders, edited course templates and everything under `answers/` are kept while that lab is open (including terminal reconnects), then removed together on End/reset/day switch. No filename prefix is required. Each day gets its own file area; the grader reads that day's `answers/` directory.
 
@@ -92,10 +109,10 @@ Browser ── 127.0.0.1:8765 ──► console container (FastAPI)
 | kubeadm init/join/upgrade and HA | **Separate disposable VMs** — see `admin/vm/README.md`. VM tasks are MANUAL in the web grader; a read-only VM verifier is provided. |
 | etcd restore, kubelet/API server repair | Real kind recovery drills; complete VM node/runtime recovery too for Linux administration practice. |
 | Ingress, Gateway API, LoadBalancer | Day 03 installs pinned Traefik, Gateway CRDs and MetalLB, then grades actual traffic — see `cluster/addons.md`. |
-| metrics-server | Installed when starting Days 16/19. |
+| metrics-server | Installed when starting Days 16/19 and Chương 4 and 10. |
 | Official CKA score | Not available. Mock-exam scores are self-assessment only. |
 
-## Daily content
+## Extra practice: days 01–20
 
 | Day | Focus | Day | Focus |
 | --- | --- | --- | --- |
@@ -139,8 +156,9 @@ kind v0.33.0 · `kindest/node:v1.37.0` (digest pinned in `cluster/create-kind.sh
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest                                  # unit + contract tests, no cluster needed
+python materials/chapters/live_check.py 21 22     # chapters: untouched lab fails, reference solutions pass
 
-# Full lifecycle on a real cluster (setup → verify → cleanup for all 20 days, ~16 min):
+# Full lifecycle on a real cluster (setup → verify → cleanup for all 30 labs, ~25 min):
 docker compose up -d --build                      # then create the cluster once in the UI
 CKA_INTEGRATION=1 python -m pytest tests/test_integration.py -v
 CKA_INTEGRATION=1 python -m pytest tests/test_solutions.py -v   # every verified solution must PASS (~40 min)
@@ -158,3 +176,9 @@ The unit suite covers the cluster-identity guard, the HTTP/WebSocket contract (o
 - **A task stays FAIL:** read its *Pass when* line. Some tasks need evidence files in `/workspace/answers`; admin tasks are MANUAL by design.
 
 References: [Kubernetes docs](https://kubernetes.io/docs/) · [kind](https://kind.sigs.k8s.io/) · [Calico on kind](https://docs.tigera.io/calico/latest/getting-started/kubernetes/kind) · [CKA certification](https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/)
+
+## Credits
+
+- Diagrams in the lessons are unmodified copies from the [Kubernetes documentation](https://kubernetes.io/docs/), © The Kubernetes Authors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See `web/static/diagrams/`.
+- [xterm.js](https://github.com/xtermjs/xterm.js) is bundled under its MIT licence (`web/static/vendor/`).
+
