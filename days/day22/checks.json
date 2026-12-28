@@ -1,0 +1,403 @@
+{
+  "namespace": "cka-d22",
+  "tasks": [
+    {
+      "id": "22.1",
+      "title": "Create a Deployment",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "frontend"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "frontend",
+          "path": [
+            "spec",
+            "replicas"
+          ],
+          "equals": 3
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "frontend",
+          "path": [
+            "spec",
+            "template",
+            "spec",
+            "containers",
+            0,
+            "image"
+          ],
+          "equals": "nginx:1.27"
+        }
+      ]
+    },
+    {
+      "id": "22.2",
+      "title": "Watch it heal itself",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "healer"
+        },
+        {
+          "type": "file",
+          "name": "22-02-rs.txt",
+          "contains": [
+            "healer-"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "22.3",
+      "title": "Scale up and down",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "api"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "api",
+          "path": [
+            "spec",
+            "replicas"
+          ],
+          "equals": 5
+        }
+      ]
+    },
+    {
+      "id": "22.4",
+      "title": "Roll out a new version",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "store"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "store",
+          "path": [
+            "spec",
+            "template",
+            "spec",
+            "containers",
+            0,
+            "image"
+          ],
+          "equals": "nginx:1.27"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "store",
+          "path": [
+            "metadata",
+            "annotations",
+            "kubernetes.io/change-cause"
+          ],
+          "equals": "upgrade to 1.27"
+        }
+      ]
+    },
+    {
+      "id": "22.5",
+      "title": "Roll back a bad release",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "catalog"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "catalog",
+          "path": [
+            "spec",
+            "template",
+            "spec",
+            "containers",
+            0,
+            "image"
+          ],
+          "equals": "nginx:1.27"
+        }
+      ]
+    },
+    {
+      "id": "22.6",
+      "title": "Control the update strategy",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "billing"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "billing",
+          "path": [
+            "spec",
+            "strategy",
+            "rollingUpdate",
+            "maxSurge"
+          ],
+          "equals": 1
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "billing",
+          "path": [
+            "spec",
+            "strategy",
+            "rollingUpdate",
+            "maxUnavailable"
+          ],
+          "equals": 0
+        }
+      ]
+    },
+    {
+      "id": "22.7",
+      "title": "Batch changes with pause and resume",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "gateway"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "gateway",
+          "path": [
+            "spec",
+            "template",
+            "spec",
+            "containers",
+            0,
+            "image"
+          ],
+          "equals": "nginx:1.27"
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "gateway",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "env": [
+                        {
+                          "name": "MODE",
+                          "value": "prod"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "missing_field",
+          "kind": "Deployment",
+          "name": "gateway",
+          "path": [
+            "spec",
+            "paused"
+          ]
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "gateway",
+          "path": [
+            "metadata",
+            "annotations",
+            "deployment.kubernetes.io/revision"
+          ],
+          "equals": "2"
+        }
+      ]
+    },
+    {
+      "id": "22.8",
+      "title": "Unstick a rollout",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "search"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "search",
+          "path": [
+            "spec",
+            "template",
+            "spec",
+            "containers",
+            0,
+            "image"
+          ],
+          "equals": "nginx:1.27"
+        },
+        {
+          "type": "missing_field",
+          "kind": "Deployment",
+          "name": "search",
+          "path": [
+            "spec",
+            "template",
+            "spec",
+            "containers",
+            0,
+            "command"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "22.9",
+      "title": "One Pod per node with a DaemonSet",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "DaemonSet",
+          "name": "node-agent",
+          "path": [
+            "status",
+            "numberReady"
+          ],
+          "equals": 3
+        },
+        {
+          "type": "resource",
+          "kind": "DaemonSet",
+          "name": "node-agent",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "busybox:1.36"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "22.10",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "shop"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "shop",
+          "path": [
+            "spec",
+            "replicas"
+          ],
+          "equals": 4
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "shop",
+          "path": [
+            "spec",
+            "template",
+            "spec",
+            "containers",
+            0,
+            "image"
+          ],
+          "equals": "nginx:1.27"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "shop",
+          "path": [
+            "spec",
+            "strategy",
+            "rollingUpdate",
+            "maxSurge"
+          ],
+          "equals": 2
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "shop",
+          "path": [
+            "spec",
+            "strategy",
+            "rollingUpdate",
+            "maxUnavailable"
+          ],
+          "equals": 1
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "legacy"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "legacy",
+          "path": [
+            "spec",
+            "template",
+            "spec",
+            "containers",
+            0,
+            "image"
+          ],
+          "equals": "nginx:1.27"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "legacy",
+          "path": [
+            "spec",
+            "replicas"
+          ],
+          "equals": 3
+        }
+      ]
+    }
+  ]
+}

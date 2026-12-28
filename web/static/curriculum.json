@@ -128,7 +128,15 @@
       "title": "Kiến trúc, kubectl, YAML, Pod",
       "exerciseCount": 11,
       "manualCount": 0
+    },
+    {
+      "day": 22,
+      "kind": "chapter",
+      "chapter": 2,
+      "title": "Deployment, ReplicaSet, rollout",
+      "exerciseCount": 10,
+      "manualCount": 0
     }
   ],
-  "totalExercises": 264
+  "totalExercises": 274
 }
