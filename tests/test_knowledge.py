@@ -57,3 +57,14 @@ def test_day_api_returns_knowledge():
 
 def test_old_day_has_no_knowledge():
     assert load_knowledge(1) == {}
+
+
+def test_static_files_are_revalidated():
+    """Otherwise a browser keeps the old stylesheet and script after an update."""
+    assert client().get('/static/style.css').headers['cache-control'] == 'no-cache'
+
+
+def test_pictures_follow_the_panel_width():
+    css = (ROOT / 'web' / 'static' / 'style.css').read_text(encoding='utf-8')
+    rule = re.search(r'\.knowledge img\{([^}]*)\}', css).group(1)
+    assert 'width:100%' in rule.split(';')

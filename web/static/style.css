@@ -25,4 +25,4 @@
 .knowledge table{border-collapse:collapse;margin:8px 0}
 .knowledge th,.knowledge td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}
 #startExercise{margin-top:18px}
-.knowledge img{display:block;max-width:100%;height:auto;margin:10px auto;padding:8px;background:#fff;border-radius:6px}
+.knowledge img{display:block;box-sizing:border-box;width:100%;height:auto;max-height:70vh;object-fit:contain;margin:10px auto;padding:8px;background:#fff;border-radius:6px}
