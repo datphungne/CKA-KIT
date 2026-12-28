@@ -21,6 +21,8 @@ from safety import MAX_DAY, snapshot
 if len(sys.argv) != 2 or not sys.argv[1].isdigit() or not 1 <= int(sys.argv[1]) <= MAX_DAY:
     sys.exit(f"Usage: python3 bin/grade.py <1..{MAX_DAY}>")
 DAY = int(sys.argv[1]); NS = f"cka-d{DAY:02d}"
+from session_files import answer_root
+ANSWERS = answer_root(DAY)
 
 
 def cmd(*args: str, timeout: int = 12) -> tuple[bool, str]:
@@ -160,7 +162,7 @@ def probe(name: str, probe_type: str, port: int) -> bool:
 
 
 def file_contains(filename: str, *parts: str) -> bool:
-    target = ROOT / "answers" / filename
+    target = ANSWERS / filename
     return target.is_file() and all(p in target.read_text(errors="replace") for p in parts)
 
 
@@ -183,7 +185,7 @@ def learner_kubeconfig_works(filename: str) -> bool:
     import tempfile
     import yaml
     try:
-        data = yaml.safe_load((ROOT / "answers" / filename).read_text(encoding="utf-8"))
+        data = yaml.safe_load((ANSWERS / filename).read_text(encoding="utf-8"))
     except (OSError, UnicodeError, yaml.YAMLError):
         return False
     if not isinstance(data, dict):
@@ -375,13 +377,38 @@ def no_taint(key: str) -> bool:
     return good and not any(t.get("key") == key for n in json.loads(out).get("items", []) for t in n.get("spec", {}).get("taints", []))
 
 
+def ingress_gateway_ok() -> bool:
+    from workshops import check_task
+    ingress = obj('ingress', 'api-ingress')
+    rules = path(ingress, 'spec', 'rules', default=[])
+    ingress_spec = (path(ingress, 'spec', 'ingressClassName') == 'cka-traefik'
+        and any(r.get('host') == 'cka.local' and any(
+            p.get('path') == '/' and p.get('pathType') == 'Prefix'
+            and path(p, 'backend', 'service', 'name') == 'api-svc'
+            and path(p, 'backend', 'service', 'port', 'number') == 8080
+            for p in r.get('http', {}).get('paths', [])) for r in rules))
+    route = obj('HTTPRoute', 'api-route')
+    route_spec = ('gateway.cka.local' in path(route, 'spec', 'hostnames', default=[])
+        and any(b.get('name') == 'api-svc' and b.get('port') == 8080
+                for r in path(route, 'spec', 'rules', default=[]) for b in r.get('backendRefs', [])))
+    checks = [
+        {'type':'condition','kind':'Gateway','name':'api-gateway','condition':'Programmed'},
+        {'type':'route_conditions','name':'api-route','gateway':'api-gateway'},
+    ]
+    for host in ('cka.local', 'gateway.cka.local'):
+        checks.append({'type':'exec','pod':'dns-client','args':['wget','-T','5','-qO-',
+            f'--header=Host: {host}','http://cka-traefik.cka-network-system.svc.cluster.local'],
+            'contains':['Welcome to nginx']})
+    return ingress_spec and route_spec and not check_task({'checks':checks}, NS, cmd, ANSWERS)
+
+
 TASKS: dict[int, list[tuple[str, Any]]] = {
   1: [
     ("Pod web-pod spec and Ready", lambda: ready("pod", "web-pod") and image("pod", "web-pod") == "nginx:1.27" and path(obj("pod", "web-pod"), "metadata", "labels", "app") == "web"),
     ("Deployment frontend 3/3", lambda: ready("deploy", "frontend", 3) and image("deploy", "frontend") == "nginx:1.27"),
     ("Redis Pod and generated YAML", lambda: ready("pod", "cache-pod") and file_contains("day01-cache.yaml", "cache-pod", "redis:7")),
-    ("Filtered frontend file", lambda: (ROOT / "answers/day01-frontend.txt").is_file() and sorted((ROOT / "answers/day01-frontend.txt").read_text().split()) == ["sample-front-a", "sample-front-b"]),
-    ("All current Pod names exported", lambda: (ROOT / "answers/day01-pods.txt").is_file() and (lambda a: a == sorted(a) and a == sorted(item["metadata"]["name"] for item in json.loads(cmd("kubectl", "-n", NS, "get", "pods", "-o", "json")[1]).get("items", [])))((ROOT / "answers/day01-pods.txt").read_text().split())),
+    ("Filtered frontend file", lambda: (ANSWERS / "day01-frontend.txt").is_file() and sorted((ANSWERS / "day01-frontend.txt").read_text().split()) == ["sample-front-a", "sample-front-b"]),
+    ("All current Pod names exported", lambda: (ANSWERS / "day01-pods.txt").is_file() and (lambda a: a == sorted(a) and a == sorted(item["metadata"]["name"] for item in json.loads(cmd("kubectl", "-n", NS, "get", "pods", "-o", "json")[1]).get("items", [])))((ANSWERS / "day01-pods.txt").read_text().split())),
   ],
   2: [
     ("Store rolled back to 1.26; 4/4", lambda: ready("deploy", "store", 4) and image("deploy", "store") == "nginx:1.26" and path(obj("deploy", "store"), "metadata", "annotations", "deployment.kubernetes.io/revision") not in (None,"1")),
@@ -395,7 +422,7 @@ TASKS: dict[int, list[tuple[str, Any]]] = {
     ("NodePort 30080", lambda: svc("frontend-nodeport",{"app":"frontend"},80,80,30080) and endpoints("frontend-nodeport")),
     ("DNS resolves from client, evidence saved", lambda: svc("database",{"app":"database"},80,80) and file_contains("day03-dns.txt", "database")),
     ("NetworkPolicy enforced: trusted yes, outsider no", lambda: policies("database-ingress",{"app":"database"},{"role":"frontend"}) and traffic("trusted","database") and traffic("outsider","database",False)),
-    ("OPTIONAL Ingress+Gateway: manual functional test", None),
+    ("Ingress and Gateway route real HTTP", lambda: ingress_gateway_ok()),
   ],
   4: [
     ("PV+PVC bound to static local volume", lambda: volume("data-claim", "500Mi") and path(obj("pvc","data-claim"),"spec","volumeName") == "cka-d04-local-pv"),
@@ -406,7 +433,7 @@ TASKS: dict[int, list[tuple[str, Any]]] = {
   ],
   5: [
     ("Control-plane discovery notes", lambda: file_contains("day05-cluster.txt","cka-14d")),
-    ("Redacted kubeadm join command", lambda: file_contains("day05-join.txt", "kubeadm", "join") and not re.search(r"--token\s+[a-z0-9]{6}\.[a-z0-9]{16}", (ROOT / "answers/day05-join.txt").read_text())),
+    ("Redacted kubeadm join command", lambda: file_contains("day05-join.txt", "kubeadm", "join") and not re.search(r"--token\s+[a-z0-9]{6}\.[a-z0-9]{16}", (ANSWERS / "day05-join.txt").read_text())),
     ("Four static Pod summary", lambda: file_contains("day05-static-pods.txt", "kube-apiserver", "kube-controller-manager", "kube-scheduler", "etcd")),
     ("etcd snapshot validated [MANUAL]", None),
     ("VM kubeadm and restore [MANUAL]", None),
@@ -507,22 +534,26 @@ TASKS: dict[int, list[tuple[str, Any]]] = {
     ("Missing ConfigMap created", lambda: path(obj("cm","app-settings"),"data","LEVEL") == "info" and ready("deploy","config-app")),
     ("Missing PVC created", lambda: volume("logs-claim","200Mi") and ready("pod","needs-storage")),
     ("Bad nodeSelector removed", lambda: ready("deploy","wrong-node") and not path(obj("deploy","wrong-node"),"spec","template","spec","nodeSelector","disktype") and not cmd("kubectl","get","nodes","-l","disktype","-o","name")[1]),
-    ("Top CPU consumer identified", lambda: (ROOT / "answers/day19-top.txt").is_file() and (ROOT / "answers/day19-top.txt").read_text().strip() == "cpu-burner"),
+    ("Top CPU consumer identified", lambda: (ANSWERS / "day19-top.txt").is_file() and (ANSWERS / "day19-top.txt").read_text().strip() == "cpu-burner"),
   ],
   20: [
     ("CRD backups.cka.io with schema", crd_ok),
     ("Backup nightly valid; broken rejected", lambda: path(obj("backups.cka.io","nightly"),"spec","schedule") == "0 2 * * *" and path(obj("backups.cka.io","nightly"),"spec","retention") == 7 and not obj("backups.cka.io","broken") and file_contains("day20-invalid.txt","retention")),
     ("Helm release rolled back to revision 1", helm_rolled_back),
     ("Own Kustomize overlay applied", kustomized),
-    ("CRI, CNI and provisioner identified", lambda: (ROOT / "answers/day20-interfaces.txt").is_file() and all(w in (ROOT / "answers/day20-interfaces.txt").read_text(errors="replace").lower() for w in ("containerd", "calico", "rancher.io/local-path"))),
+    ("CRI, CNI and provisioner identified", lambda: (ANSWERS / "day20-interfaces.txt").is_file() and all(w in (ANSWERS / "day20-interfaces.txt").read_text(errors="replace").lower() for w in ("containerd", "calico", "rancher.io/local-path"))),
   ],
 }
+
+from workshops import load_workshop, grade_task
+workshop = load_workshop(DAY)
+TASKS[DAY].extend((task['title'], None if task.get('manual') else lambda task=task: grade_task(task, workshop['namespace'], cmd)) for task in workshop['tasks'])
 
 POINTS = {10:[25,20,15,25,15],12:[25,30,20,15,10],14:[25,30,20,15,10]}
 print(f"CKA Practice Day {DAY:02d} — {NS} (read-only checks)")
 passed = failed = manual = earned = 0
 for index,(label,fn) in enumerate(TASKS[DAY],start=1):
-    pts = POINTS.get(DAY,[0]*5)[index-1]
+    pts = POINTS.get(DAY,[0]*5)[index-1] if index <= 5 else 0
     if fn is None:
         manual += 1
         print(f"  [MANUAL] {DAY:02d}.{index} {label}" + (f" ({pts} pts ungraded)" if pts else ""))
@@ -541,6 +572,6 @@ for index,(label,fn) in enumerate(TASKS[DAY],start=1):
         print(f"  [FAIL]   {DAY:02d}.{index} {label}")
 print(f"Summary: {passed} passed, {failed} failed, {manual} manual")
 if DAY in POINTS:
-    print(f"Auto-verified minimum: {earned}/100. Manually score the {manual} admin task(s) before claiming a full mock score.")
+    print(f"Auto-verified minimum: {earned}/100. Manually score the {manual} admin task(s) before claiming a full mock score. Exercises 6-12 are extra practice outside the 100-point score.")
 if failed:
     sys.exit(1)

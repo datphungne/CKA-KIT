@@ -1,83 +1,257 @@
-# Progressive help for Day 07. Solutions assume namespace cka-d07 is the default.
 exercises:
-  "07.1":
+  '07.1':
     docs:
-      - title: Debug running Pods
-        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
-      - title: Determine the reason for Pod failure
-        url: https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/
-    hint: >-
-      `kubectl describe pod` and `kubectl logs --previous` show why it exits. Most Pod spec fields
-      are immutable: export the YAML, fix `command`, then `kubectl replace --force -f` (delete +
-      create in one step).
+    - title: Debug running Pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+    - title: Determine the reason for Pod failure
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/
+    hint: '`kubectl describe pod` and `kubectl logs --previous` show why it exits. Most Pod spec fields
+      are immutable: export the YAML, fix `command`, then `kubectl replace --force -f` (delete + create
+      in one step).'
     automated: true
-    solution: |
-      kubectl describe pod broken-app | grep -A3 'Last State' || true
+    solution: 'kubectl describe pod broken-app | grep -A3 ''Last State'' || true
+
       kubectl get pod broken-app -o yaml > answers/day07-broken-app.yaml
-      sed -i 's/- exit 1$/- sleep 86400/' answers/day07-broken-app.yaml
-      grep -A3 'command:' answers/day07-broken-app.yaml
+
+      sed -i ''s/- exit 1$/- sleep 86400/'' answers/day07-broken-app.yaml
+
+      grep -A3 ''command:'' answers/day07-broken-app.yaml
+
       kubectl replace --force -f answers/day07-broken-app.yaml
+
       kubectl wait --for=condition=Ready pod/broken-app --timeout=120s
-  "07.2":
+
+      '
+  '07.2':
     docs:
-      - title: Images — image pull errors
-        url: https://kubernetes.io/docs/concepts/containers/images/#imagepullbackoff
-      - title: kubectl set image
-        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_image/
-    hint: >-
-      The Events of the failing Pod name the tag that does not exist. `kubectl set image
-      deployment/<name> <container>=<image>` fixes the template and triggers a rollout.
+    - title: Images — image pull errors
+      url: https://kubernetes.io/docs/concepts/containers/images/#imagepullbackoff
+    - title: kubectl set image
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_image/
+    hint: The Events of the failing Pod name the tag that does not exist. `kubectl set image deployment/<name>
+      <container>=<image>` fixes the template and triggers a rollout.
     automated: true
-    solution: |
-      kubectl get pods -l app=broken-image
-      kubectl describe pods -l app=broken-image | grep -E 'Failed|Back-off' || true
+    solution: 'kubectl get pods -l app=broken-image
+
+      kubectl describe pods -l app=broken-image | grep -E ''Failed|Back-off'' || true
+
       kubectl set image deployment/broken-image nginx=nginx:1.27
+
       kubectl rollout status deployment/broken-image --timeout=180s
-  "07.3":
+
+      '
+  '07.3':
     docs:
-      - title: Resource management for Pods and containers
-        url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-      - title: Debug Pods (Pending)
-        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
-    hint: >-
-      `kubectl describe pod pending-app` shows `Insufficient cpu` from the scheduler. Requests are
-      immutable on a running Pod — edit an exported copy and `kubectl replace --force`.
+    - title: Resource management for Pods and containers
+      url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+    - title: Debug Pods (Pending)
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+    hint: '`kubectl describe pod pending-app` shows `Insufficient cpu` from the scheduler. Requests are
+      immutable on a running Pod — edit an exported copy and `kubectl replace --force`.'
     automated: true
-    solution: |
-      kubectl describe pod pending-app | grep -A5 Events
+    solution: 'kubectl describe pod pending-app | grep -A5 Events
+
       kubectl get pod pending-app -o yaml > answers/day07-pending-app.yaml
+
       # The API server normalises "1000" cores to 1k in the exported YAML.
-      sed -i -E 's/cpu: ("1000"|1k)$/cpu: 100m/' answers/day07-pending-app.yaml
-      grep -A2 'requests:' answers/day07-pending-app.yaml
+
+      sed -i -E ''s/cpu: ("1000"|1k)$/cpu: 100m/'' answers/day07-pending-app.yaml
+
+      grep -A2 ''requests:'' answers/day07-pending-app.yaml
+
       kubectl replace --force -f answers/day07-pending-app.yaml
+
       kubectl wait --for=condition=Ready pod/pending-app --timeout=120s
-  "07.4":
+
+      '
+  '07.4':
     docs:
-      - title: Debug Services
-        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
-      - title: EndpointSlices
-        url: https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/
-    hint: >-
-      Compare `kubectl get svc backend-svc -o jsonpath='{.spec.selector}'` with
-      `kubectl get pods --show-labels`. An empty EndpointSlice almost always means a selector mismatch.
+    - title: Debug Services
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+    - title: EndpointSlices
+      url: https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/
+    hint: Compare `kubectl get svc backend-svc -o jsonpath='{.spec.selector}'` with `kubectl get pods
+      --show-labels`. An empty EndpointSlice almost always means a selector mismatch.
     automated: true
-    solution: |
-      kubectl get svc backend-svc -o jsonpath='{.spec.selector}{"\n"}'
+    solution: 'kubectl get svc backend-svc -o jsonpath=''{.spec.selector}{"\n"}''
+
       kubectl get pods --show-labels | grep backend
-      kubectl patch service backend-svc -p '{"spec":{"selector":{"app":"backend"}}}'
+
+      kubectl patch service backend-svc -p ''{"spec":{"selector":{"app":"backend"}}}''
+
       kubectl get endpointslice -l kubernetes.io/service-name=backend-svc
-  "07.5":
+
+      '
+  '07.5':
     docs:
-      - title: Configure liveness, readiness and startup probes
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
-      - title: Update API objects in place using kubectl patch
-        url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/
-    hint: >-
-      `kubectl describe pod` shows `Readiness probe failed ... :9999`. Change only
-      `readinessProbe.httpGet.port` (a JSON patch on that exact path, or `kubectl edit`).
+    - title: Configure liveness, readiness and startup probes
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+    - title: Update API objects in place using kubectl patch
+      url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/
+    hint: '`kubectl describe pod` shows `Readiness probe failed ... :9999`. Change only `readinessProbe.httpGet.port`
+      (a JSON patch on that exact path, or `kubectl edit`).'
     automated: true
-    solution: |
-      kubectl describe pods -l app=broken-probe | grep -m1 'Readiness probe failed' || true
-      kubectl patch deployment broken-probe --type=json \
-        -p '[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/port","value":80}]'
-      kubectl rollout status deployment/broken-probe --timeout=180s
+    solution: "kubectl describe pods -l app=broken-probe | grep -m1 'Readiness probe failed' || true\n\
+      kubectl patch deployment broken-probe --type=json \\\n  -p '[{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/readinessProbe/httpGet/port\"\
+      ,\"value\":80}]'\nkubectl rollout status deployment/broken-probe --timeout=180s\n"
+  '07.6':
+    docs:
+    - title: Repair missing keys and stale application configuration — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+    hint: 'Describe the waiting containers to distinguish missing ConfigMap keys from missing Secret keys.
+      Supply both dependencies, then rollout restart: existing subPath mounts do not refresh when the
+      ConfigMap changes.'
+    solution: "set -e\n\nkubectl -n cka-d07-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab06-settings\ndata:\n  MODE: production\n  index.html: config-repaired\n---\n\
+      apiVersion: v1\nkind: Secret\nmetadata:\n  name: lab06-token\ntype: Opaque\nstringData:\n  TOKEN:\
+      \ recovered-token\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab06-config-app\n\
+      spec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: lab06-config-app\n  template:\n\
+      \    metadata:\n      labels:\n        app: lab06-config-app\n    spec:\n      terminationGracePeriodSeconds:\
+      \ 1\n      containers:\n      - name: web\n        image: nginx:1.27\n        resources:\n     \
+      \     requests:\n            cpu: 25m\n            memory: 16Mi\n          limits:\n           \
+      \ cpu: 200m\n            memory: 128Mi\n        env:\n        - name: MODE\n          valueFrom:\n\
+      \            configMapKeyRef:\n              name: lab06-settings\n              key: MODE\n   \
+      \     - name: TOKEN\n          valueFrom:\n            secretKeyRef:\n              name: lab06-token\n\
+      \              key: TOKEN\n        volumeMounts:\n        - name: page\n          mountPath: /usr/share/nginx/html/index.html\n\
+      \          subPath: index.html\n      volumes:\n      - name: page\n        configMap:\n       \
+      \   name: lab06-settings\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab06-config-app\n\
+      spec:\n  selector:\n    app: lab06-config-app\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab06-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d07-workshop rollout\
+      \ restart deployment/lab06-config-app\nkubectl -n cka-d07-workshop rollout status deployment/lab06-config-app\
+      \ --timeout=180s\nkubectl -n cka-d07-workshop wait --for=condition=Ready pod/lab06-client --timeout=180s\n\
+      kubectl -n cka-d07-workshop get configmap,deployment,pod,secret,service > answers/day07-lab06.txt\n"
+    automated: true
+  '07.7':
+    docs:
+    - title: Recover an application blocked by its init container — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+    hint: An init container prevents the main container from starting until it exits successfully. Check
+      its logs and mounted input path, then use a replacement Pod when editing volume or init-container
+      fields.
+    solution: "set -e\nkubectl -n cka-d07-workshop delete pod lab07-blocked --ignore-not-found --wait=true\n\
+      kubectl -n cka-d07-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\nmetadata:\n\
+      \  name: lab07-input\ndata:\n  STATUS: ready\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name:\
+      \ lab07-blocked\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: app\n    image:\
+      \ busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n\
+      \        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - test \"$(cat\
+      \ /work/status)\" = validated; sleep 86400\n    volumeMounts:\n    - name: work\n      mountPath:\
+      \ /work\n  initContainers:\n  - name: validate\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - test \"$(cat /input/STATUS)\" = ready && echo validated\
+      \ > /work/status\n    volumeMounts:\n    - name: input\n      mountPath: /input\n    - name: work\n\
+      \      mountPath: /work\n  volumes:\n  - name: input\n    configMap:\n      name: lab07-input\n\
+      \  - name: work\n    emptyDir: {}\nMANIFEST\nkubectl -n cka-d07-workshop wait --for=condition=Ready\
+      \ pod/lab07-blocked --timeout=180s\nkubectl -n cka-d07-workshop get configmap,pod > answers/day07-lab07.txt\n"
+    automated: true
+  '07.8':
+    docs:
+    - title: Recover traffic from an incorrect readiness gate — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    hint: A running container can still be unready. Check the probe path and port, create the content
+      it expects, and wait for ready EndpointSlices before testing Service traffic.
+    solution: "set -e\n\nkubectl -n cka-d07-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab08-page\ndata:\n  health.txt: ready-now\n---\napiVersion: apps/v1\nkind: Deployment\n\
+      metadata:\n  name: lab08-unready\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app:\
+      \ lab08-unready\n  template:\n    metadata:\n      labels:\n        app: lab08-unready\n    spec:\n\
+      \      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image: nginx:1.27\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        readinessProbe:\n     \
+      \     httpGet:\n            path: /health.txt\n            port: 80\n          periodSeconds: 2\n\
+      \        volumeMounts:\n        - name: health\n          mountPath: /usr/share/nginx/html/health.txt\n\
+      \          subPath: health.txt\n      volumes:\n      - name: health\n        configMap:\n     \
+      \     name: lab08-page\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab08-unready\nspec:\n\
+      \  selector:\n    app: lab08-unready\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n\
+      ---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab08-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d07-workshop rollout\
+      \ status deployment/lab08-unready --timeout=180s\nkubectl -n cka-d07-workshop wait --for=condition=Ready\
+      \ pod/lab08-client --timeout=180s\nkubectl -n cka-d07-workshop get configmap,deployment,pod,service\
+      \ > answers/day07-lab08.txt\n"
+    automated: true
+  '07.9':
+    docs:
+    - title: Repair a two-layer Service routing failure — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    hint: A Service selector finds Pods, while targetPort finds a port inside each selected Pod. Diagnose
+      both independently. EndpointSlices show whether corrected selectors produce ready destinations.
+    solution: "set -e\n\nkubectl -n cka-d07-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab09-web\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab09-web\n  template:\n    metadata:\n      labels:\n        app: lab09-web\n    spec:\n\
+      \      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image: nginx:1.27\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        ports:\n        - name:\
+      \ http\n          containerPort: 80\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab09-web\n\
+      spec:\n  selector:\n    app: lab09-web\n  ports:\n  - name: http\n    port: 8080\n    targetPort:\
+      \ http\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab09-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d07-workshop rollout\
+      \ status deployment/lab09-web --timeout=180s\nkubectl -n cka-d07-workshop wait --for=condition=Ready\
+      \ pod/lab09-client --timeout=180s\nkubectl -n cka-d07-workshop get deployment,pod,service > answers/day07-lab09.txt\n"
+    automated: true
+  '07.10':
+    docs:
+    - title: Diagnose and repair a crashing process — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/
+    hint: Distinguish the intentional exit from scheduling and image-pull failures. Correct the command
+      and use an environment reference; replacing the immutable standalone Pod is appropriate here.
+    solution: "set -e\nkubectl -n cka-d07-workshop delete pod lab10-worker --ignore-not-found --wait=true\n\
+      kubectl -n cka-d07-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\nmetadata:\n\
+      \  name: lab10-worker-config\ndata:\n  QUEUE: orders\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: lab10-worker\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: worker\n\
+      \    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - test \"$QUEUE\" = orders && echo queue=$QUEUE > /tmp/worker.status && sleep 86400\n    env:\n\
+      \    - name: QUEUE\n      valueFrom:\n        configMapKeyRef:\n          name: lab10-worker-config\n\
+      \          key: QUEUE\nMANIFEST\nkubectl -n cka-d07-workshop wait --for=condition=Ready pod/lab10-worker\
+      \ --timeout=180s\nkubectl -n cka-d07-workshop get configmap,pod > answers/day07-lab10.txt\n"
+    automated: true
+  '07.11':
+    docs:
+    - title: Recover a workload with a missing claim — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-persistent-volume-storage/
+    hint: The scheduling event identifies the missing claim. After creating it, use an init container
+      and a ConfigMap as a small restore source. The main container and init container must mount the
+      same PVC.
+    solution: "set -e\nkubectl -n cka-d07-workshop delete pod lab11-archive --ignore-not-found --wait=true\n\
+      kubectl -n cka-d07-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+      metadata:\n  name: lab11-missing\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n\
+      \      storage: 100Mi\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: lab11-backup\ndata:\n\
+      \  record.txt: recovered-record\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab11-archive\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    volumeMounts:\n    - name: data\n      mountPath: /data\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n  initContainers:\n  - name: restore\n   \
+      \ image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - cp /backup/record.txt /data/record.txt\n    volumeMounts:\n    - name: data\n      mountPath:\
+      \ /data\n    - name: backup\n      mountPath: /backup\n  volumes:\n  - name: data\n    persistentVolumeClaim:\n\
+      \      claimName: lab11-missing\n  - name: backup\n    configMap:\n      name: lab11-backup\nMANIFEST\n\
+      kubectl -n cka-d07-workshop wait --for=condition=Ready pod/lab11-archive --timeout=180s\nkubectl\
+      \ -n cka-d07-workshop get configmap,persistentvolumeclaim,pod > answers/day07-lab11.txt\n"
+    automated: true
+  '07.12':
+    docs:
+    - title: Repair an impossible scheduling request — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+    hint: Scheduler events may list more than one unsatisfied constraint. Fix the workload template rather
+      than changing shared nodes, and verify both replicas are scheduled after the rollout.
+    solution: "set -e\n\nkubectl -n cka-d07-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab12-pending\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab12-pending\n  template:\n    metadata:\n      labels:\n        app: lab12-pending\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 50m\n         \
+      \   memory: 32Mi\n          limits:\n            cpu: 250m\n            memory: 128Mi\n---\napiVersion:\
+      \ v1\nkind: Service\nmetadata:\n  name: lab12-pending\nspec:\n  selector:\n    app: lab12-pending\n\
+      \  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: lab12-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n\
+      \    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - sleep 86400\nMANIFEST\nkubectl -n cka-d07-workshop rollout status deployment/lab12-pending --timeout=180s\n\
+      kubectl -n cka-d07-workshop wait --for=condition=Ready pod/lab12-client --timeout=180s\nkubectl\
+      \ -n cka-d07-workshop get deployment,pod,service > answers/day07-lab12.txt\n"
+    automated: true

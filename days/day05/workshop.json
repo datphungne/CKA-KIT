@@ -1,0 +1,991 @@
+{
+  "namespace": "cka-d05-workshop",
+  "tasks": [
+    {
+      "id": "05.6",
+      "title": "Give an application least-privilege access",
+      "seed": [],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "ServiceAccount",
+          "name": "lab06-reader",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ServiceAccount",
+            "metadata": {
+              "name": "lab06-reader"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Role",
+          "name": "lab06-read",
+          "expected": {
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "Role",
+            "metadata": {
+              "name": "lab06-read"
+            },
+            "rules": [
+              {
+                "apiGroups": [
+                  ""
+                ],
+                "resources": [
+                  "pods",
+                  "configmaps"
+                ],
+                "verbs": [
+                  "get",
+                  "list",
+                  "watch"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "RoleBinding",
+          "name": "lab06-binding",
+          "expected": {
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "RoleBinding",
+            "metadata": {
+              "name": "lab06-binding"
+            },
+            "roleRef": {
+              "apiGroup": "rbac.authorization.k8s.io",
+              "kind": "Role",
+              "name": "lab06-read"
+            },
+            "subjects": [
+              {
+                "kind": "ServiceAccount",
+                "name": "lab06-reader",
+                "namespace": "cka-d05-workshop"
+              }
+            ]
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab06-inspector",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab06-inspector"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36"
+                }
+              ],
+              "serviceAccountName": "lab06-reader",
+              "automountServiceAccountToken": false
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab06-inspector"
+        },
+        {
+          "type": "auth",
+          "sa": "lab06-reader",
+          "verb": "list",
+          "resource": "pods",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "lab06-reader",
+          "verb": "get",
+          "resource": "configmaps",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "lab06-reader",
+          "verb": "delete",
+          "resource": "pods",
+          "allowed": false
+        },
+        {
+          "type": "auth",
+          "sa": "lab06-reader",
+          "verb": "get",
+          "resource": "secrets",
+          "allowed": false
+        },
+        {
+          "type": "file",
+          "name": "day05-lab06.txt",
+          "contains": [
+            "list pods: yes",
+            "get configmaps: yes",
+            "delete pods: no",
+            "get secrets: no"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05.7",
+      "title": "Place replicas across the worker nodes",
+      "seed": [],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "lab07-spread",
+          "expected": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "lab07-spread"
+            },
+            "spec": {
+              "replicas": 2,
+              "selector": {
+                "matchLabels": {
+                  "app": "lab07-spread"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "lab07-spread"
+                  }
+                },
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27"
+                    }
+                  ],
+                  "affinity": {
+                    "nodeAffinity": {
+                      "requiredDuringSchedulingIgnoredDuringExecution": {
+                        "nodeSelectorTerms": [
+                          {
+                            "matchExpressions": [
+                              {
+                                "key": "kubernetes.io/hostname",
+                                "operator": "In",
+                                "values": [
+                                  "cka-14d-worker",
+                                  "cka-14d-worker2"
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "podAntiAffinity": {
+                      "requiredDuringSchedulingIgnoredDuringExecution": [
+                        {
+                          "labelSelector": {
+                            "matchLabels": {
+                              "app": "lab07-spread"
+                            }
+                          },
+                          "topologyKey": "kubernetes.io/hostname"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "lab07-spread"
+        },
+        {
+          "type": "resource",
+          "kind": "Service",
+          "name": "lab07-spread",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "lab07-spread"
+            },
+            "spec": {
+              "selector": {
+                "app": "lab07-spread"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 80,
+                  "targetPort": 80
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "spread",
+          "selector": "app=lab07-spread",
+          "count": 2
+        },
+        {
+          "type": "file",
+          "name": "day05-lab07.txt",
+          "contains": [
+            "cka-14d-worker",
+            "cka-14d-worker2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05.8",
+      "title": "Protect availability during voluntary disruption",
+      "seed": [],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "lab08-frontend",
+          "expected": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "lab08-frontend"
+            },
+            "spec": {
+              "replicas": 3,
+              "selector": {
+                "matchLabels": {
+                  "app": "lab08-frontend"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "lab08-frontend"
+                  }
+                },
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27",
+                      "readinessProbe": {
+                        "httpGet": {
+                          "path": "/",
+                          "port": 80
+                        },
+                        "periodSeconds": 2
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "lab08-frontend"
+        },
+        {
+          "type": "resource",
+          "kind": "Service",
+          "name": "lab08-frontend",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "lab08-frontend"
+            },
+            "spec": {
+              "selector": {
+                "app": "lab08-frontend"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 80,
+                  "targetPort": 80
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "PodDisruptionBudget",
+          "name": "lab08-budget",
+          "expected": {
+            "apiVersion": "policy/v1",
+            "kind": "PodDisruptionBudget",
+            "metadata": {
+              "name": "lab08-budget"
+            },
+            "spec": {
+              "minAvailable": 2,
+              "selector": {
+                "matchLabels": {
+                  "app": "lab08-frontend"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "field",
+          "kind": "PodDisruptionBudget",
+          "name": "lab08-budget",
+          "path": [
+            "status",
+            "disruptionsAllowed"
+          ],
+          "equals": 1
+        },
+        {
+          "type": "file",
+          "name": "day05-lab08.txt",
+          "contains": [
+            "lab08-frontend"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05.9",
+      "title": "Give a stateful workload stable identity",
+      "seed": [],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Service",
+          "name": "lab09-headless",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "lab09-headless"
+            },
+            "spec": {
+              "selector": {
+                "app": "lab09-archive"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 80,
+                  "targetPort": 80
+                }
+              ],
+              "clusterIP": "None"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "StatefulSet",
+          "name": "lab09-archive",
+          "expected": {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "metadata": {
+              "name": "lab09-archive"
+            },
+            "spec": {
+              "replicas": 2,
+              "serviceName": "lab09-headless",
+              "selector": {
+                "matchLabels": {
+                  "app": "lab09-archive"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "lab09-archive"
+                  }
+                },
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27",
+                      "volumeMounts": [
+                        {
+                          "name": "data",
+                          "mountPath": "/usr/share/nginx/html"
+                        }
+                      ]
+                    }
+                  ],
+                  "initContainers": [
+                    {
+                      "name": "seed",
+                      "image": "busybox:1.36",
+                      "volumeMounts": [
+                        {
+                          "name": "data",
+                          "mountPath": "/data"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "volumeClaimTemplates": [
+                {
+                  "metadata": {
+                    "name": "data"
+                  },
+                  "spec": {
+                    "accessModes": [
+                      "ReadWriteOnce"
+                    ],
+                    "resources": {
+                      "requests": {
+                        "storage": "100Mi"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "StatefulSet",
+          "name": "lab09-archive"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab09-client",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab09-client"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab09-client"
+        },
+        {
+          "type": "exec",
+          "pod": "lab09-client",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://lab09-archive-0.lab09-headless"
+          ],
+          "equals": "lab09-archive-0"
+        },
+        {
+          "type": "exec",
+          "pod": "lab09-client",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://lab09-archive-1.lab09-headless"
+          ],
+          "equals": "lab09-archive-1"
+        },
+        {
+          "type": "file",
+          "name": "day05-lab09.txt",
+          "contains": [
+            "lab09-archive-0",
+            "lab09-archive-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05.10",
+      "title": "Assemble a read-only projected configuration",
+      "seed": [],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "ConfigMap",
+          "name": "lab10-config",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "lab10-config"
+            },
+            "data": {
+              "APP_ENV": "stage"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Secret",
+          "name": "lab10-secret",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Secret",
+            "metadata": {
+              "name": "lab10-secret"
+            },
+            "type": "Opaque",
+            "data": {
+              "API_KEY": "cHJhY3RpY2Uta2V5"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab10-agent",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab10-agent",
+              "labels": {
+                "app": "lab10-agent"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36",
+                  "volumeMounts": [
+                    {
+                      "name": "settings",
+                      "mountPath": "/settings",
+                      "readOnly": true
+                    }
+                  ]
+                }
+              ],
+              "volumes": [
+                {
+                  "name": "settings",
+                  "projected": {
+                    "sources": [
+                      {
+                        "configMap": {
+                          "name": "lab10-config",
+                          "items": [
+                            {
+                              "key": "APP_ENV",
+                              "path": "environment"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "secret": {
+                          "name": "lab10-secret",
+                          "items": [
+                            {
+                              "key": "API_KEY",
+                              "path": "api-key"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "downwardAPI": {
+                          "items": [
+                            {
+                              "path": "pod-name",
+                              "fieldRef": {
+                                "fieldPath": "metadata.name"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab10-agent"
+        },
+        {
+          "type": "exec",
+          "pod": "lab10-agent",
+          "args": [
+            "cat",
+            "/settings/environment"
+          ],
+          "equals": "stage"
+        },
+        {
+          "type": "exec",
+          "pod": "lab10-agent",
+          "args": [
+            "cat",
+            "/settings/api-key"
+          ],
+          "equals": "practice-key"
+        },
+        {
+          "type": "exec",
+          "pod": "lab10-agent",
+          "args": [
+            "cat",
+            "/settings/pod-name"
+          ],
+          "equals": "lab10-agent"
+        },
+        {
+          "type": "file",
+          "name": "day05-lab10.txt",
+          "contains": [
+            "stage",
+            "lab10-agent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05.11",
+      "title": "Run a restricted application with writable scratch space",
+      "seed": [],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "ServiceAccount",
+          "name": "lab11-app",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ServiceAccount",
+            "metadata": {
+              "name": "lab11-app"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab11-secure",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab11-secure"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36",
+                  "securityContext": {
+                    "allowPrivilegeEscalation": false,
+                    "readOnlyRootFilesystem": true,
+                    "capabilities": {
+                      "drop": [
+                        "ALL"
+                      ]
+                    },
+                    "seccompProfile": {
+                      "type": "RuntimeDefault"
+                    }
+                  },
+                  "volumeMounts": [
+                    {
+                      "name": "scratch",
+                      "mountPath": "/scratch"
+                    }
+                  ]
+                }
+              ],
+              "serviceAccountName": "lab11-app",
+              "automountServiceAccountToken": false,
+              "securityContext": {
+                "runAsUser": 1000,
+                "runAsGroup": 3000,
+                "fsGroup": 2000,
+                "runAsNonRoot": true
+              },
+              "volumes": [
+                {
+                  "name": "scratch",
+                  "emptyDir": {}
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab11-secure"
+        },
+        {
+          "type": "exec",
+          "pod": "lab11-secure",
+          "args": [
+            "id",
+            "-u"
+          ],
+          "equals": "1000"
+        },
+        {
+          "type": "exec",
+          "pod": "lab11-secure",
+          "args": [
+            "cat",
+            "/scratch/status"
+          ],
+          "equals": "secure-ready"
+        },
+        {
+          "type": "file",
+          "name": "day05-lab11.txt",
+          "contains": [
+            "lab11-secure"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05.12",
+      "title": "Constrain storage and configuration object growth",
+      "seed": [],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "ResourceQuota",
+          "name": "lab12-budget",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ResourceQuota",
+            "metadata": {
+              "name": "lab12-budget"
+            },
+            "spec": {
+              "hard": {
+                "count/configmaps": "30",
+                "count/secrets": "30",
+                "persistentvolumeclaims": "20"
+              }
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "ConfigMap",
+          "name": "lab12-settings",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "lab12-settings"
+            },
+            "data": {
+              "MODE": "bounded"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Secret",
+          "name": "lab12-key",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Secret",
+            "metadata": {
+              "name": "lab12-key"
+            },
+            "type": "Opaque",
+            "data": {
+              "KEY": "YnVkZ2V0LWtleQ=="
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "PersistentVolumeClaim",
+          "name": "lab12-data",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {
+              "name": "lab12-data"
+            },
+            "spec": {
+              "accessModes": [
+                "ReadWriteOnce"
+              ],
+              "resources": {
+                "requests": {
+                  "storage": "100Mi"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "PersistentVolumeClaim",
+          "name": "lab12-data"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab12-consumer",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab12-consumer"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36",
+                  "env": [
+                    {
+                      "name": "MODE",
+                      "valueFrom": {
+                        "configMapKeyRef": {
+                          "name": "lab12-settings",
+                          "key": "MODE"
+                        }
+                      }
+                    }
+                  ],
+                  "volumeMounts": [
+                    {
+                      "name": "data",
+                      "mountPath": "/data"
+                    },
+                    {
+                      "name": "key",
+                      "mountPath": "/key",
+                      "readOnly": true
+                    }
+                  ]
+                }
+              ],
+              "volumes": [
+                {
+                  "name": "data",
+                  "persistentVolumeClaim": {
+                    "claimName": "lab12-data"
+                  }
+                },
+                {
+                  "name": "key",
+                  "secret": {
+                    "secretName": "lab12-key"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab12-consumer"
+        },
+        {
+          "type": "exec",
+          "pod": "lab12-consumer",
+          "args": [
+            "cat",
+            "/data/mode.txt"
+          ],
+          "equals": "bounded"
+        },
+        {
+          "type": "file",
+          "name": "day05-lab12.txt",
+          "contains": [
+            "lab12-consumer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05.13",
+      "title": "Prepare Linux, containerd and Kubernetes packages [VM ONLY]",
+      "manual": true,
+      "seed": [],
+      "checks": []
+    },
+    {
+      "id": "05.14",
+      "title": "Bootstrap kubeadm and join a worker [VM ONLY]",
+      "manual": true,
+      "seed": [],
+      "checks": []
+    },
+    {
+      "id": "05.15",
+      "title": "Build and test a highly available control plane [VM ONLY]",
+      "manual": true,
+      "seed": [],
+      "checks": []
+    },
+    {
+      "id": "05.16",
+      "title": "Upgrade a kubeadm cluster one minor version [VM ONLY]",
+      "manual": true,
+      "seed": [],
+      "checks": []
+    },
+    {
+      "id": "05.17",
+      "title": "Diagnose CRI, CNI and CSI interfaces [VM ONLY]",
+      "manual": true,
+      "seed": [],
+      "checks": []
+    },
+    {
+      "id": "05.18",
+      "title": "Recover node services and control-plane certificates [VM ONLY]",
+      "manual": true,
+      "seed": [],
+      "checks": []
+    },
+    {
+      "id": "05.19",
+      "title": "Complete a VM cluster operations capstone [VM ONLY]",
+      "manual": true,
+      "seed": [],
+      "checks": []
+    }
+  ]
+}

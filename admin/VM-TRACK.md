@@ -1,5 +1,12 @@
 # Node administration track (separate from namespace exercises)
 
+**Required VM curriculum:** the full seven-lesson track now lives in
+[admin/vm/README.md](vm/README.md), with role-specific reference commands and a
+read-only verifier. It covers infrastructure, kubeadm bootstrap, three-control-plane
+HA and failover, sequential upgrade, CRI/CNI/CSI, node services/certificates and a
+capstone. These lessons are also Day 05 exercises 13–19 in the web console.
+The short notes below describe the original kind administration exercises.
+
 Day 5/6/8/11/12/14 include CKA tasks requiring root on the Kubernetes control plane or workers. `kind` simulates kubeadm nodes as Docker containers; it is suitable for discovering manifests, studying kubelet, and safely testing recovery. **It is NOT equivalent to upgrading or building real Linux VMs using kubeadm.**
 
 ## Local kind track (contained, disposable)

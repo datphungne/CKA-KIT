@@ -1,0 +1,1363 @@
+{
+  "namespace": "cka-d07-workshop",
+  "tasks": [
+    {
+      "id": "07.6",
+      "title": "Repair missing keys and stale application configuration",
+      "seed": [
+        {
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "metadata": {
+            "name": "lab06-settings"
+          },
+          "data": {
+            "LEGACY": "old"
+          }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": {
+            "name": "lab06-token"
+          },
+          "type": "Opaque",
+          "stringData": {
+            "OLD": "unused"
+          }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "lab06-config-app"
+          },
+          "spec": {
+            "replicas": 2,
+            "selector": {
+              "matchLabels": {
+                "app": "lab06-config-app"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "lab06-config-app"
+                }
+              },
+              "spec": {
+                "terminationGracePeriodSeconds": 1,
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "nginx:1.27",
+                    "resources": {
+                      "requests": {
+                        "cpu": "25m",
+                        "memory": "16Mi"
+                      },
+                      "limits": {
+                        "cpu": "200m",
+                        "memory": "128Mi"
+                      }
+                    },
+                    "env": [
+                      {
+                        "name": "MODE",
+                        "valueFrom": {
+                          "configMapKeyRef": {
+                            "name": "lab06-settings",
+                            "key": "MODE"
+                          }
+                        }
+                      },
+                      {
+                        "name": "TOKEN",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "lab06-token",
+                            "key": "TOKEN"
+                          }
+                        }
+                      }
+                    ],
+                    "volumeMounts": [
+                      {
+                        "name": "page",
+                        "mountPath": "/usr/share/nginx/html/index.html",
+                        "subPath": "index.html"
+                      }
+                    ]
+                  }
+                ],
+                "volumes": [
+                  {
+                    "name": "page",
+                    "configMap": {
+                      "name": "lab06-settings"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "ConfigMap",
+          "name": "lab06-settings",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "lab06-settings"
+            },
+            "data": {
+              "MODE": "production",
+              "index.html": "config-repaired"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Secret",
+          "name": "lab06-token",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Secret",
+            "metadata": {
+              "name": "lab06-token"
+            },
+            "type": "Opaque",
+            "data": {
+              "TOKEN": "cmVjb3ZlcmVkLXRva2Vu"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "lab06-config-app",
+          "expected": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "lab06-config-app"
+            },
+            "spec": {
+              "replicas": 2,
+              "selector": {
+                "matchLabels": {
+                  "app": "lab06-config-app"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "lab06-config-app"
+                  }
+                },
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27",
+                      "env": [
+                        {
+                          "name": "MODE",
+                          "valueFrom": {
+                            "configMapKeyRef": {
+                              "name": "lab06-settings",
+                              "key": "MODE"
+                            }
+                          }
+                        },
+                        {
+                          "name": "TOKEN",
+                          "valueFrom": {
+                            "secretKeyRef": {
+                              "name": "lab06-token",
+                              "key": "TOKEN"
+                            }
+                          }
+                        }
+                      ],
+                      "volumeMounts": [
+                        {
+                          "name": "page",
+                          "mountPath": "/usr/share/nginx/html/index.html",
+                          "subPath": "index.html"
+                        }
+                      ]
+                    }
+                  ],
+                  "volumes": [
+                    {
+                      "name": "page",
+                      "configMap": {
+                        "name": "lab06-settings"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "lab06-config-app"
+        },
+        {
+          "type": "resource",
+          "kind": "Service",
+          "name": "lab06-config-app",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "lab06-config-app"
+            },
+            "spec": {
+              "selector": {
+                "app": "lab06-config-app"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 80,
+                  "targetPort": 80
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab06-client",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab06-client"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab06-client"
+        },
+        {
+          "type": "exec",
+          "pod": "lab06-client",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://lab06-config-app"
+          ],
+          "equals": "config-repaired"
+        },
+        {
+          "type": "file",
+          "name": "day07-lab06.txt",
+          "contains": [
+            "lab06-config-app",
+            "lab06-client"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "07.7",
+      "title": "Recover an application blocked by its init container",
+      "seed": [
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": {
+            "name": "lab07-blocked"
+          },
+          "spec": {
+            "terminationGracePeriodSeconds": 1,
+            "containers": [
+              {
+                "name": "app",
+                "image": "busybox:1.36",
+                "resources": {
+                  "requests": {
+                    "cpu": "25m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "cpu": "200m",
+                    "memory": "128Mi"
+                  }
+                },
+                "command": [
+                  "sh",
+                  "-c",
+                  "test \"$(cat /work/status)\" = validated; sleep 86400"
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "work",
+                    "mountPath": "/work"
+                  }
+                ]
+              }
+            ],
+            "initContainers": [
+              {
+                "name": "validate",
+                "image": "busybox:1.36",
+                "resources": {
+                  "requests": {
+                    "cpu": "25m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "cpu": "200m",
+                    "memory": "128Mi"
+                  }
+                },
+                "command": [
+                  "sh",
+                  "-c",
+                  "echo invalid input >&2; exit 1"
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "input",
+                    "mountPath": "/input"
+                  },
+                  {
+                    "name": "work",
+                    "mountPath": "/work"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "input",
+                "configMap": {
+                  "name": "lab07-input"
+                }
+              },
+              {
+                "name": "work",
+                "emptyDir": {}
+              }
+            ]
+          }
+        }
+      ],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "ConfigMap",
+          "name": "lab07-input",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "lab07-input"
+            },
+            "data": {
+              "STATUS": "ready"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab07-blocked",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab07-blocked"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36",
+                  "volumeMounts": [
+                    {
+                      "name": "work",
+                      "mountPath": "/work"
+                    }
+                  ]
+                }
+              ],
+              "initContainers": [
+                {
+                  "name": "validate",
+                  "image": "busybox:1.36",
+                  "volumeMounts": [
+                    {
+                      "name": "input",
+                      "mountPath": "/input"
+                    },
+                    {
+                      "name": "work",
+                      "mountPath": "/work"
+                    }
+                  ]
+                }
+              ],
+              "volumes": [
+                {
+                  "name": "input",
+                  "configMap": {
+                    "name": "lab07-input"
+                  }
+                },
+                {
+                  "name": "work",
+                  "emptyDir": {}
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab07-blocked"
+        },
+        {
+          "type": "exec",
+          "pod": "lab07-blocked",
+          "args": [
+            "cat",
+            "/work/status"
+          ],
+          "equals": "validated"
+        },
+        {
+          "type": "file",
+          "name": "day07-lab07.txt",
+          "contains": [
+            "lab07-blocked"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "07.8",
+      "title": "Recover traffic from an incorrect readiness gate",
+      "seed": [
+        {
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "metadata": {
+            "name": "lab08-page"
+          },
+          "data": {
+            "health.txt": "ready-now"
+          }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "lab08-unready"
+          },
+          "spec": {
+            "replicas": 2,
+            "selector": {
+              "matchLabels": {
+                "app": "lab08-unready"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "lab08-unready"
+                }
+              },
+              "spec": {
+                "terminationGracePeriodSeconds": 1,
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "nginx:1.27",
+                    "resources": {
+                      "requests": {
+                        "cpu": "25m",
+                        "memory": "16Mi"
+                      },
+                      "limits": {
+                        "cpu": "200m",
+                        "memory": "128Mi"
+                      }
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/wrong",
+                        "port": 8081
+                      },
+                      "periodSeconds": 2
+                    },
+                    "volumeMounts": [
+                      {
+                        "name": "health",
+                        "mountPath": "/usr/share/nginx/html/health.txt",
+                        "subPath": "health.txt"
+                      }
+                    ]
+                  }
+                ],
+                "volumes": [
+                  {
+                    "name": "health",
+                    "configMap": {
+                      "name": "lab08-page"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Service",
+          "metadata": {
+            "name": "lab08-unready"
+          },
+          "spec": {
+            "selector": {
+              "app": "lab08-unready"
+            },
+            "ports": [
+              {
+                "name": "http",
+                "port": 80,
+                "targetPort": 80
+              }
+            ]
+          }
+        }
+      ],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "ConfigMap",
+          "name": "lab08-page",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "lab08-page"
+            },
+            "data": {
+              "health.txt": "ready-now"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "lab08-unready",
+          "expected": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "lab08-unready"
+            },
+            "spec": {
+              "replicas": 2,
+              "selector": {
+                "matchLabels": {
+                  "app": "lab08-unready"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "lab08-unready"
+                  }
+                },
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27",
+                      "readinessProbe": {
+                        "httpGet": {
+                          "path": "/health.txt",
+                          "port": 80
+                        },
+                        "periodSeconds": 2
+                      },
+                      "volumeMounts": [
+                        {
+                          "name": "health",
+                          "mountPath": "/usr/share/nginx/html/health.txt",
+                          "subPath": "health.txt"
+                        }
+                      ]
+                    }
+                  ],
+                  "volumes": [
+                    {
+                      "name": "health",
+                      "configMap": {
+                        "name": "lab08-page"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "lab08-unready"
+        },
+        {
+          "type": "resource",
+          "kind": "Service",
+          "name": "lab08-unready",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "lab08-unready"
+            },
+            "spec": {
+              "selector": {
+                "app": "lab08-unready"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 80,
+                  "targetPort": 80
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab08-client",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab08-client"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab08-client"
+        },
+        {
+          "type": "exec",
+          "pod": "lab08-client",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://lab08-unready/health.txt"
+          ],
+          "equals": "ready-now"
+        },
+        {
+          "type": "file",
+          "name": "day07-lab08.txt",
+          "contains": [
+            "lab08-unready",
+            "lab08-client"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "07.9",
+      "title": "Repair a two-layer Service routing failure",
+      "seed": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "lab09-web"
+          },
+          "spec": {
+            "replicas": 2,
+            "selector": {
+              "matchLabels": {
+                "app": "lab09-web"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "lab09-web"
+                }
+              },
+              "spec": {
+                "terminationGracePeriodSeconds": 1,
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "nginx:1.27",
+                    "resources": {
+                      "requests": {
+                        "cpu": "25m",
+                        "memory": "16Mi"
+                      },
+                      "limits": {
+                        "cpu": "200m",
+                        "memory": "128Mi"
+                      }
+                    },
+                    "ports": [
+                      {
+                        "name": "http",
+                        "containerPort": 80
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Service",
+          "metadata": {
+            "name": "lab09-web"
+          },
+          "spec": {
+            "selector": {
+              "app": "missing-backend"
+            },
+            "ports": [
+              {
+                "name": "http",
+                "port": 8080,
+                "targetPort": "wrong"
+              }
+            ]
+          }
+        }
+      ],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "lab09-web",
+          "expected": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "lab09-web"
+            },
+            "spec": {
+              "replicas": 2,
+              "selector": {
+                "matchLabels": {
+                  "app": "lab09-web"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "lab09-web"
+                  }
+                },
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27",
+                      "ports": [
+                        {
+                          "name": "http",
+                          "containerPort": 80
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "lab09-web"
+        },
+        {
+          "type": "resource",
+          "kind": "Service",
+          "name": "lab09-web",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "lab09-web"
+            },
+            "spec": {
+              "selector": {
+                "app": "lab09-web"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 8080,
+                  "targetPort": "http"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab09-client",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab09-client"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab09-client"
+        },
+        {
+          "type": "exec",
+          "pod": "lab09-client",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://lab09-web:8080"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        },
+        {
+          "type": "file",
+          "name": "day07-lab09.txt",
+          "contains": [
+            "lab09-web",
+            "lab09-client"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "07.10",
+      "title": "Diagnose and repair a crashing process",
+      "seed": [
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": {
+            "name": "lab10-worker"
+          },
+          "spec": {
+            "terminationGracePeriodSeconds": 1,
+            "containers": [
+              {
+                "name": "worker",
+                "image": "busybox:1.36",
+                "resources": {
+                  "requests": {
+                    "cpu": "25m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "cpu": "200m",
+                    "memory": "128Mi"
+                  }
+                },
+                "command": [
+                  "sh",
+                  "-c",
+                  "echo \"QUEUE missing\" >&2; exit 1"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "ConfigMap",
+          "name": "lab10-worker-config",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "lab10-worker-config"
+            },
+            "data": {
+              "QUEUE": "orders"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab10-worker",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab10-worker"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36",
+                  "env": [
+                    {
+                      "name": "QUEUE",
+                      "valueFrom": {
+                        "configMapKeyRef": {
+                          "name": "lab10-worker-config",
+                          "key": "QUEUE"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab10-worker"
+        },
+        {
+          "type": "exec",
+          "pod": "lab10-worker",
+          "args": [
+            "cat",
+            "/tmp/worker.status"
+          ],
+          "equals": "queue=orders"
+        },
+        {
+          "type": "file",
+          "name": "day07-lab10.txt",
+          "contains": [
+            "lab10-worker"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "07.11",
+      "title": "Recover a workload with a missing claim",
+      "seed": [
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": {
+            "name": "lab11-archive"
+          },
+          "spec": {
+            "terminationGracePeriodSeconds": 1,
+            "containers": [
+              {
+                "name": "client",
+                "image": "busybox:1.36",
+                "resources": {
+                  "requests": {
+                    "cpu": "25m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "cpu": "200m",
+                    "memory": "128Mi"
+                  }
+                },
+                "volumeMounts": [
+                  {
+                    "name": "data",
+                    "mountPath": "/data"
+                  }
+                ],
+                "command": [
+                  "sh",
+                  "-c",
+                  "sleep 86400"
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "data",
+                "persistentVolumeClaim": {
+                  "claimName": "lab11-missing"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "PersistentVolumeClaim",
+          "name": "lab11-missing",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {
+              "name": "lab11-missing"
+            },
+            "spec": {
+              "accessModes": [
+                "ReadWriteOnce"
+              ],
+              "resources": {
+                "requests": {
+                  "storage": "100Mi"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "PersistentVolumeClaim",
+          "name": "lab11-missing"
+        },
+        {
+          "type": "resource",
+          "kind": "ConfigMap",
+          "name": "lab11-backup",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "lab11-backup"
+            },
+            "data": {
+              "record.txt": "recovered-record"
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab11-archive",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab11-archive"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36",
+                  "volumeMounts": [
+                    {
+                      "name": "data",
+                      "mountPath": "/data"
+                    }
+                  ]
+                }
+              ],
+              "initContainers": [
+                {
+                  "name": "restore",
+                  "image": "busybox:1.36",
+                  "volumeMounts": [
+                    {
+                      "name": "data",
+                      "mountPath": "/data"
+                    },
+                    {
+                      "name": "backup",
+                      "mountPath": "/backup"
+                    }
+                  ]
+                }
+              ],
+              "volumes": [
+                {
+                  "name": "data",
+                  "persistentVolumeClaim": {
+                    "claimName": "lab11-missing"
+                  }
+                },
+                {
+                  "name": "backup",
+                  "configMap": {
+                    "name": "lab11-backup"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab11-archive"
+        },
+        {
+          "type": "exec",
+          "pod": "lab11-archive",
+          "args": [
+            "cat",
+            "/data/record.txt"
+          ],
+          "equals": "recovered-record"
+        },
+        {
+          "type": "file",
+          "name": "day07-lab11.txt",
+          "contains": [
+            "lab11-archive"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "07.12",
+      "title": "Repair an impossible scheduling request",
+      "seed": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": {
+            "name": "lab12-pending"
+          },
+          "spec": {
+            "replicas": 2,
+            "selector": {
+              "matchLabels": {
+                "app": "lab12-pending"
+              }
+            },
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "lab12-pending"
+                }
+              },
+              "spec": {
+                "terminationGracePeriodSeconds": 1,
+                "containers": [
+                  {
+                    "name": "web",
+                    "image": "nginx:1.27",
+                    "resources": {
+                      "requests": {
+                        "cpu": "1000",
+                        "memory": "32Mi"
+                      },
+                      "limits": {
+                        "cpu": "1000",
+                        "memory": "128Mi"
+                      }
+                    }
+                  }
+                ],
+                "nodeSelector": {
+                  "workshop.invalid/node": "missing"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "lab12-pending",
+          "expected": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "lab12-pending"
+            },
+            "spec": {
+              "replicas": 2,
+              "selector": {
+                "matchLabels": {
+                  "app": "lab12-pending"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "lab12-pending"
+                  }
+                },
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27",
+                      "resources": {
+                        "requests": {
+                          "cpu": "50m",
+                          "memory": "32Mi"
+                        },
+                        "limits": {
+                          "cpu": "250m",
+                          "memory": "128Mi"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "lab12-pending"
+        },
+        {
+          "type": "resource",
+          "kind": "Service",
+          "name": "lab12-pending",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "lab12-pending"
+            },
+            "spec": {
+              "selector": {
+                "app": "lab12-pending"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 80,
+                  "targetPort": 80
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "lab12-client",
+          "expected": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+              "name": "lab12-client"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36",
+                  "resources": {
+                    "requests": {
+                      "cpu": "25m",
+                      "memory": "16Mi"
+                    },
+                    "limits": {
+                      "cpu": "200m",
+                      "memory": "128Mi"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lab12-client"
+        },
+        {
+          "type": "missing_field",
+          "kind": "Deployment",
+          "name": "lab12-pending",
+          "path": [
+            "spec",
+            "template",
+            "spec",
+            "nodeSelector",
+            "workshop.invalid/node"
+          ]
+        },
+        {
+          "type": "exec",
+          "pod": "lab12-client",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://lab12-pending"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        },
+        {
+          "type": "file",
+          "name": "day07-lab12.txt",
+          "contains": [
+            "lab12-pending",
+            "lab12-client"
+          ]
+        }
+      ]
+    }
+  ]
+}

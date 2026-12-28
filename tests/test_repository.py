@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from curriculum import exercise_count
 
 ROOT = Path(__file__).resolve().parents[1]
 DAYS = [ROOT / 'days' / f'day{d:02d}' for d in range(1, 21)]
@@ -18,15 +19,19 @@ BASH = shutil.which('bash')
 def test_day_folder_complete(day):
     for name in ('TASKS.md', 'setup.sh', 'verify.sh', 'cleanup.sh'):
         assert (day / name).is_file(), f'{day.name}/{name} missing'
-    assert len(re.findall(r'^## Exercise \d{2}\.\d+ ', (day / 'TASKS.md').read_text(encoding='utf-8'), re.M)) == 5
+    ids=re.findall(r'^## Exercise (\d{2}\.\d+) ', (day / 'TASKS.md').read_text(encoding='utf-8'), re.M)
+    number=int(day.name[3:])
+    assert ids==[f'{number:02d}.{i}' for i in range(1,exercise_count(number)+1)]
 
 
-def test_grader_has_five_checks_per_day():
+def test_grader_has_checks_for_all_exercises():
     tree = ast.parse((ROOT / 'bin' / 'grade.py').read_text(encoding='utf-8'))
     tasks = next(n.value for n in ast.walk(tree)
                  if isinstance(n, ast.AnnAssign) and getattr(n.target, 'id', '') == 'TASKS')
     counts = {k.value: len(v.elts) for k, v in zip(tasks.keys, tasks.values, strict=True)}
-    assert counts == {d: 5 for d in range(1, 21)}
+    from workshops import load_workshop
+    for day in range(1,21):
+        assert counts[day]+len(load_workshop(day)['tasks'])==exercise_count(day)
 
 
 @pytest.mark.skipif(not BASH, reason='bash not installed')

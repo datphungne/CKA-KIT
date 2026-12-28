@@ -1,0 +1,6 @@
+" Use Vim key decoding even when the editor is invoked as vi.
+set nocompatible
+set esckeys
+set backspace=indent,eol,start
+set ttimeout
+set ttimeoutlen=100

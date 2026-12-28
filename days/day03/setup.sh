@@ -3,6 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/lib/common.sh"
 reset_day 03
+bash "$ROOT/cluster/network-addons.sh"
 echo "Preparing Day 03..."
 kubectl -n "$NS" apply -f - <<'MANIFEST'
 apiVersion: apps/v1
@@ -106,3 +107,6 @@ spec:
 MANIFEST
 echo "Day 03 ready. Read: $ROOT/days/day03/TASKS.md"
 echo 'Inspect state: kubectl -n '"$NS"' get all'
+
+# Seed the independent multi-step workshops for exercises 6?12.
+python3 "$ROOT/lib/workshops.py" seed 3

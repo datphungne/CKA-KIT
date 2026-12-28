@@ -1,200 +1,281 @@
-# Progressive help for Day 04. Solutions assume namespace cka-d04 is the default.
 exercises:
-  "04.1":
+  '04.1':
     docs:
-      - title: Persistent Volumes
-        url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
-      - title: Local volumes
-        url: https://kubernetes.io/docs/concepts/storage/volumes/#local
-    hint: >-
-      A `local` PV needs `spec.local.path` plus a required `nodeAffinity` on
-      `kubernetes.io/hostname`. The PVC binds to it when `storageClassName` matches and
-      `spec.volumeName` names the PV.
+    - title: Persistent Volumes
+      url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+    - title: Local volumes
+      url: https://kubernetes.io/docs/concepts/storage/volumes/#local
+    hint: A `local` PV needs `spec.local.path` plus a required `nodeAffinity` on `kubernetes.io/hostname`.
+      The PVC binds to it when `storageClassName` matches and `spec.volumeName` names the PV.
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: PersistentVolume
-      metadata:
-        name: cka-d04-local-pv
-      spec:
-        capacity: {storage: 1Gi}
-        accessModes: [ReadWriteOnce]
-        persistentVolumeReclaimPolicy: Retain
-        storageClassName: manual
-        volumeMode: Filesystem
-        local:
-          path: /var/local/cka-d04
-        nodeAffinity:
-          required:
-            nodeSelectorTerms:
-            - matchExpressions:
-              - {key: kubernetes.io/hostname, operator: In, values: [cka-14d-worker]}
-      ---
-      apiVersion: v1
-      kind: PersistentVolumeClaim
-      metadata:
-        name: data-claim
-      spec:
-        storageClassName: manual
-        volumeName: cka-d04-local-pv
-        accessModes: [ReadWriteOnce]
-        resources:
-          requests: {storage: 500Mi}
-      EOF
-      kubectl wait --for=jsonpath='{.status.phase}'=Bound pvc/data-claim --timeout=60s
-      kubectl get pv cka-d04-local-pv
-  "04.2":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name:\
+      \ cka-d04-local-pv\nspec:\n  capacity: {storage: 1Gi}\n  accessModes: [ReadWriteOnce]\n  persistentVolumeReclaimPolicy:\
+      \ Retain\n  storageClassName: manual\n  volumeMode: Filesystem\n  local:\n    path: /var/local/cka-d04\n\
+      \  nodeAffinity:\n    required:\n      nodeSelectorTerms:\n      - matchExpressions:\n        -\
+      \ {key: kubernetes.io/hostname, operator: In, values: [cka-14d-worker]}\n---\napiVersion: v1\nkind:\
+      \ PersistentVolumeClaim\nmetadata:\n  name: data-claim\nspec:\n  storageClassName: manual\n  volumeName:\
+      \ cka-d04-local-pv\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests: {storage: 500Mi}\n\
+      EOF\nkubectl wait --for=jsonpath='{.status.phase}'=Bound pvc/data-claim --timeout=60s\nkubectl get\
+      \ pv cka-d04-local-pv\n"
+  '04.2':
     docs:
-      - title: Configure a Pod to use a PersistentVolume
-        url: https://kubernetes.io/docs/tutorials/configuration/configure-persistent-volume-storage/
-    hint: >-
-      Reference the claim in `spec.volumes[].persistentVolumeClaim.claimName` and mount it with
-      `volumeMounts`. Keep the manifest in a file so recreating the Pod is a single `apply`.
+    - title: Configure a Pod to use a PersistentVolume
+      url: https://kubernetes.io/docs/tutorials/configuration/configure-persistent-volume-storage/
+    hint: Reference the claim in `spec.volumes[].persistentVolumeClaim.claimName` and mount it with `volumeMounts`.
+      Keep the manifest in a file so recreating the Pod is a single `apply`.
     automated: true
-    solution: |
-      cat > answers/day04-data-writer.yaml <<'EOF'
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: data-writer
-      spec:
-        containers:
-        - name: main
-          image: busybox:1.36
-          command: ["sh", "-c", "sleep 86400"]
-          volumeMounts:
-          - {name: data, mountPath: /data}
-        volumes:
-        - name: data
-          persistentVolumeClaim: {claimName: data-claim}
-      EOF
-      kubectl apply -f answers/day04-data-writer.yaml
-      kubectl wait --for=condition=Ready pod/data-writer --timeout=120s
-      kubectl exec data-writer -- sh -c 'echo hello-cka > /data/proof.txt'
-      kubectl delete pod data-writer --wait=true
-      kubectl apply -f answers/day04-data-writer.yaml
-      kubectl wait --for=condition=Ready pod/data-writer --timeout=120s
-      kubectl exec data-writer -- cat /data/proof.txt
-  "04.3":
+    solution: "cat > answers/day04-data-writer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name:\
+      \ data-writer\nspec:\n  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"sh\"\
+      , \"-c\", \"sleep 86400\"]\n    volumeMounts:\n    - {name: data, mountPath: /data}\n  volumes:\n\
+      \  - name: data\n    persistentVolumeClaim: {claimName: data-claim}\nEOF\nkubectl apply -f answers/day04-data-writer.yaml\n\
+      kubectl wait --for=condition=Ready pod/data-writer --timeout=120s\nkubectl exec data-writer -- sh\
+      \ -c 'echo hello-cka > /data/proof.txt'\nkubectl delete pod data-writer --wait=true\nkubectl apply\
+      \ -f answers/day04-data-writer.yaml\nkubectl wait --for=condition=Ready pod/data-writer --timeout=120s\n\
+      kubectl exec data-writer -- cat /data/proof.txt\n"
+  '04.3':
     docs:
-      - title: Dynamic volume provisioning
-        url: https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/
-      - title: Storage Classes
-        url: https://kubernetes.io/docs/concepts/storage/storage-classes/
-    hint: >-
-      `kubectl get storageclass` shows the default class (`standard` on kind). Its
-      `volumeBindingMode: WaitForFirstConsumer` keeps the PVC Pending until a Pod uses it.
+    - title: Dynamic volume provisioning
+      url: https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/
+    - title: Storage Classes
+      url: https://kubernetes.io/docs/concepts/storage/storage-classes/
+    hint: '`kubectl get storageclass` shows the default class (`standard` on kind). Its `volumeBindingMode:
+      WaitForFirstConsumer` keeps the PVC Pending until a Pod uses it.'
     automated: true
-    solution: |
-      kubectl get storageclass
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: PersistentVolumeClaim
-      metadata:
-        name: dynamic-claim
-      spec:
-        storageClassName: standard
-        accessModes: [ReadWriteOnce]
-        resources:
-          requests: {storage: 1Gi}
-      ---
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: dynamic-reader
-      spec:
-        containers:
-        - name: main
-          image: busybox:1.36
-          command: ["sh", "-c", "sleep 86400"]
-          volumeMounts:
-          - {name: data, mountPath: /data}
-        volumes:
-        - name: data
-          persistentVolumeClaim: {claimName: dynamic-claim}
-      EOF
-      kubectl wait --for=condition=Ready pod/dynamic-reader --timeout=180s
-      kubectl get pvc dynamic-claim
-  "04.4":
+    solution: "kubectl get storageclass\nkubectl apply -f - <<'EOF'\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+      metadata:\n  name: dynamic-claim\nspec:\n  storageClassName: standard\n  accessModes: [ReadWriteOnce]\n\
+      \  resources:\n    requests: {storage: 1Gi}\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name:\
+      \ dynamic-reader\nspec:\n  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"\
+      sh\", \"-c\", \"sleep 86400\"]\n    volumeMounts:\n    - {name: data, mountPath: /data}\n  volumes:\n\
+      \  - name: data\n    persistentVolumeClaim: {claimName: dynamic-claim}\nEOF\nkubectl wait --for=condition=Ready\
+      \ pod/dynamic-reader --timeout=180s\nkubectl get pvc dynamic-claim\n"
+  '04.4':
     docs:
-      - title: Access modes
-        url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes
-      - title: Volume mode
-        url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#volume-mode
-    hint: >-
-      Set `accessModes: [ReadWriteOnce]` and `volumeMode: Filesystem` explicitly. With a
-      `WaitForFirstConsumer` class the claim only binds (and gets a PV to inspect) once a Pod mounts it.
+    - title: Access modes
+      url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes
+    - title: Volume mode
+      url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#volume-mode
+    hint: 'Set `accessModes: [ReadWriteOnce]` and `volumeMode: Filesystem` explicitly. With a `WaitForFirstConsumer`
+      class the claim only binds (and gets a PV to inspect) once a Pod mounts it.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: PersistentVolumeClaim
-      metadata:
-        name: mode-claim
-      spec:
-        storageClassName: standard
-        accessModes: [ReadWriteOnce]
-        volumeMode: Filesystem
-        resources:
-          requests: {storage: 200Mi}
-      ---
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: mode-checker
-      spec:
-        containers:
-        - name: main
-          image: busybox:1.36
-          command: ["sh", "-c", "sleep 86400"]
-          volumeMounts:
-          - {name: data, mountPath: /data}
-        volumes:
-        - name: data
-          persistentVolumeClaim: {claimName: mode-claim}
-      EOF
-      kubectl wait --for=condition=Ready pod/mode-checker --timeout=180s
-      kubectl describe pvc mode-claim
-      kubectl get pv "$(kubectl get pvc mode-claim -o jsonpath='{.spec.volumeName}')" \
-        -o custom-columns=NAME:.metadata.name,MODES:.spec.accessModes,VOLMODE:.spec.volumeMode,RECLAIM:.spec.persistentVolumeReclaimPolicy
-  "04.5":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name:\
+      \ mode-claim\nspec:\n  storageClassName: standard\n  accessModes: [ReadWriteOnce]\n  volumeMode:\
+      \ Filesystem\n  resources:\n    requests: {storage: 200Mi}\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: mode-checker\nspec:\n  containers:\n  - name: main\n    image: busybox:1.36\n    command:\
+      \ [\"sh\", \"-c\", \"sleep 86400\"]\n    volumeMounts:\n    - {name: data, mountPath: /data}\n \
+      \ volumes:\n  - name: data\n    persistentVolumeClaim: {claimName: mode-claim}\nEOF\nkubectl wait\
+      \ --for=condition=Ready pod/mode-checker --timeout=180s\nkubectl describe pvc mode-claim\nkubectl\
+      \ get pv \"$(kubectl get pvc mode-claim -o jsonpath='{.spec.volumeName}')\" \\\n  -o custom-columns=NAME:.metadata.name,MODES:.spec.accessModes,VOLMODE:.spec.volumeMode,RECLAIM:.spec.persistentVolumeReclaimPolicy\n"
+  '04.5':
     docs:
-      - title: Reclaiming (Retain / Delete)
-        url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#reclaiming
-      - title: Change the reclaim policy of a PersistentVolume
-        url: https://kubernetes.io/docs/tasks/administer-cluster/change-pv-reclaim-policy/
-    hint: >-
-      After the claim is deleted a `Retain` PV goes `Released` and keeps `spec.claimRef`, so no new
-      claim can bind. Remove the claimRef (`kubectl patch pv ... --type=json` with a `remove` op) to
-      make it `Available`, then recreate the PVC and Pod from 04.1/04.2.
+    - title: Reclaiming (Retain / Delete)
+      url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#reclaiming
+    - title: Change the reclaim policy of a PersistentVolume
+      url: https://kubernetes.io/docs/tasks/administer-cluster/change-pv-reclaim-policy/
+    hint: After the claim is deleted a `Retain` PV goes `Released` and keeps `spec.claimRef`, so no new
+      claim can bind. Remove the claimRef (`kubectl patch pv ... --type=json` with a `remove` op) to make
+      it `Available`, then recreate the PVC and Pod from 04.1/04.2.
     automated: true
-    solution: |
-      kubectl get pv cka-d04-local-pv -o jsonpath='{.spec.persistentVolumeReclaimPolicy}{"\n"}'
-      kubectl delete pod data-writer --wait=true
-      kubectl delete pvc data-claim --wait=true
-      kubectl wait --for=jsonpath='{.status.phase}'=Released pv/cka-d04-local-pv --timeout=60s
-      {
-        echo "Reclaim policy: Retain"
-        echo "After deleting data-claim the PV phase is: $(kubectl get pv cka-d04-local-pv -o jsonpath='{.status.phase}')"
-        echo "Released PVs keep their data and claimRef; they are not rebound automatically."
-      } | tee answers/day04-reclaim.txt
-      # Make the retained volume reusable and bind it again.
-      kubectl patch pv cka-d04-local-pv --type=json -p '[{"op":"remove","path":"/spec/claimRef"}]'
-      kubectl wait --for=jsonpath='{.status.phase}'=Available pv/cka-d04-local-pv --timeout=60s
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: PersistentVolumeClaim
-      metadata:
-        name: data-claim
-      spec:
-        storageClassName: manual
-        volumeName: cka-d04-local-pv
-        accessModes: [ReadWriteOnce]
-        resources:
-          requests: {storage: 500Mi}
-      EOF
-      kubectl wait --for=jsonpath='{.status.phase}'=Bound pvc/data-claim --timeout=60s
-      kubectl apply -f answers/day04-data-writer.yaml   # manifest saved in 04.2
-      kubectl wait --for=condition=Ready pod/data-writer --timeout=120s
-      kubectl exec data-writer -- cat /data/proof.txt   # still hello-cka
+    solution: "kubectl get pv cka-d04-local-pv -o jsonpath='{.spec.persistentVolumeReclaimPolicy}{\"\\\
+      n\"}'\nkubectl delete pod data-writer --wait=true\nkubectl delete pvc data-claim --wait=true\nkubectl\
+      \ wait --for=jsonpath='{.status.phase}'=Released pv/cka-d04-local-pv --timeout=60s\n{\n  echo \"\
+      Reclaim policy: Retain\"\n  echo \"After deleting data-claim the PV phase is: $(kubectl get pv cka-d04-local-pv\
+      \ -o jsonpath='{.status.phase}')\"\n  echo \"Released PVs keep their data and claimRef; they are\
+      \ not rebound automatically.\"\n} | tee answers/day04-reclaim.txt\n# Make the retained volume reusable\
+      \ and bind it again.\nkubectl patch pv cka-d04-local-pv --type=json -p '[{\"op\":\"remove\",\"path\"\
+      :\"/spec/claimRef\"}]'\nkubectl wait --for=jsonpath='{.status.phase}'=Available pv/cka-d04-local-pv\
+      \ --timeout=60s\nkubectl apply -f - <<'EOF'\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n\
+      \  name: data-claim\nspec:\n  storageClassName: manual\n  volumeName: cka-d04-local-pv\n  accessModes:\
+      \ [ReadWriteOnce]\n  resources:\n    requests: {storage: 500Mi}\nEOF\nkubectl wait --for=jsonpath='{.status.phase}'=Bound\
+      \ pvc/data-claim --timeout=60s\nkubectl apply -f answers/day04-data-writer.yaml   # manifest saved\
+      \ in 04.2\nkubectl wait --for=condition=Ready pod/data-writer --timeout=120s\nkubectl exec data-writer\
+      \ -- cat /data/proof.txt   # still hello-cka\n"
+  '04.6':
+    docs:
+    - title: Persist and serve a generated page — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-persistent-volume-storage/
+    hint: With the local-path StorageClass, the PVC binds only after a consumer is scheduled. Mount the
+      claim in both containers and let the init container finish before nginx starts.
+    solution: "set -e\n\nkubectl -n cka-d04-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+      metadata:\n  name: lab06-data\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n\
+      \      storage: 100Mi\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab06-writer\n  labels:\n\
+      \    app: lab06-writer\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: web\n\
+      \    image: nginx:1.27\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    volumeMounts:\n    - name: data\n\
+      \      mountPath: /usr/share/nginx/html\n  initContainers:\n  - name: seed\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - test -f /data/index.html\
+      \ || printf persistent-order-42 > /data/index.html\n    volumeMounts:\n    - name: data\n      mountPath:\
+      \ /data\n  volumes:\n  - name: data\n    persistentVolumeClaim:\n      claimName: lab06-data\n---\n\
+      apiVersion: v1\nkind: Service\nmetadata:\n  name: lab06-writer\nspec:\n  selector:\n    app: lab06-writer\n\
+      \  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: lab06-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n\
+      \    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - sleep 86400\nMANIFEST\nkubectl -n cka-d04-workshop wait --for=condition=Ready pod/lab06-writer\
+      \ --timeout=180s\nkubectl -n cka-d04-workshop wait --for=condition=Ready pod/lab06-client --timeout=180s\n\
+      kubectl -n cka-d04-workshop exec lab06-client -- wget -T 3 -qO- http://lab06-writer > answers/day04-lab06.txt\n"
+    automated: true
+  '04.7':
+    docs:
+    - title: Recover a workload with a missing claim — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-persistent-volume-storage/
+    hint: The scheduling event identifies the missing claim. After creating it, use an init container
+      and a ConfigMap as a small restore source. The main container and init container must mount the
+      same PVC.
+    solution: "set -e\nkubectl -n cka-d04-workshop delete pod lab07-archive --ignore-not-found --wait=true\n\
+      kubectl -n cka-d04-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+      metadata:\n  name: lab07-missing\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n\
+      \      storage: 100Mi\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: lab07-backup\ndata:\n\
+      \  record.txt: recovered-record\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab07-archive\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    volumeMounts:\n    - name: data\n      mountPath: /data\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n  initContainers:\n  - name: restore\n   \
+      \ image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - cp /backup/record.txt /data/record.txt\n    volumeMounts:\n    - name: data\n      mountPath:\
+      \ /data\n    - name: backup\n      mountPath: /backup\n  volumes:\n  - name: data\n    persistentVolumeClaim:\n\
+      \      claimName: lab07-missing\n  - name: backup\n    configMap:\n      name: lab07-backup\nMANIFEST\n\
+      kubectl -n cka-d04-workshop wait --for=condition=Ready pod/lab07-archive --timeout=180s\nkubectl\
+      \ -n cka-d04-workshop get configmap,persistentvolumeclaim,pod > answers/day04-lab07.txt\n"
+    automated: true
+  '04.8':
+    docs:
+    - title: Give a stateful workload stable identity — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+    hint: The headless Service and StatefulSet must agree on serviceName. Use hostname from an init container
+      to seed each claim, then test each ordinal DNS name rather than the shared Service name.
+    solution: "set -e\n\nkubectl -n cka-d04-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: Service\n\
+      metadata:\n  name: lab08-headless\nspec:\n  selector:\n    app: lab08-archive\n  ports:\n  - name:\
+      \ http\n    port: 80\n    targetPort: 80\n  clusterIP: None\n---\napiVersion: apps/v1\nkind: StatefulSet\n\
+      metadata:\n  name: lab08-archive\nspec:\n  replicas: 2\n  serviceName: lab08-headless\n  selector:\n\
+      \    matchLabels:\n      app: lab08-archive\n  template:\n    metadata:\n      labels:\n       \
+      \ app: lab08-archive\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n   \
+      \   - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n          \
+      \  cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n            memory:\
+      \ 128Mi\n        volumeMounts:\n        - name: data\n          mountPath: /usr/share/nginx/html\n\
+      \      initContainers:\n      - name: seed\n        image: busybox:1.36\n        resources:\n  \
+      \        requests:\n            cpu: 25m\n            memory: 16Mi\n          limits:\n        \
+      \    cpu: 200m\n            memory: 128Mi\n        command:\n        - sh\n        - -c\n      \
+      \  - hostname > /data/index.html\n        volumeMounts:\n        - name: data\n          mountPath:\
+      \ /data\n  volumeClaimTemplates:\n  - metadata:\n      name: data\n    spec:\n      accessModes:\n\
+      \      - ReadWriteOnce\n      resources:\n        requests:\n          storage: 100Mi\n---\napiVersion:\
+      \ v1\nkind: Pod\nmetadata:\n  name: lab08-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d04-workshop rollout status statefulset/lab08-archive\
+      \ --timeout=180s\nkubectl -n cka-d04-workshop wait --for=condition=Ready pod/lab08-client --timeout=180s\n\
+      : > answers/day04-lab08.txt\nkubectl -n cka-d04-workshop exec lab08-client -- wget -T 3 -qO- http://lab08-archive-0.lab08-headless\
+      \ >> answers/day04-lab08.txt\nkubectl -n cka-d04-workshop exec lab08-client -- wget -T 3 -qO- http://lab08-archive-1.lab08-headless\
+      \ >> answers/day04-lab08.txt\n"
+    automated: true
+  '04.9':
+    docs:
+    - title: Assemble a read-only projected configuration — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/
+    hint: A projected volume accepts configMap, secret and downwardAPI sources together. Use each source
+      items mapping to rename its output file and set readOnly on the container mount.
+    solution: "set -e\n\nkubectl -n cka-d04-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab09-config\ndata:\n  APP_ENV: stage\n---\napiVersion: v1\nkind: Secret\nmetadata:\n\
+      \  name: lab09-secret\ntype: Opaque\nstringData:\n  API_KEY: practice-key\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: lab09-agent\n  labels:\n    app: lab09-agent\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    volumeMounts:\n    - name: settings\n      mountPath: /settings\n      readOnly: true\n   \
+      \ command:\n    - sh\n    - -c\n    - sleep 86400\n  volumes:\n  - name: settings\n    projected:\n\
+      \      sources:\n      - configMap:\n          name: lab09-config\n          items:\n          -\
+      \ key: APP_ENV\n            path: environment\n      - secret:\n          name: lab09-secret\n \
+      \         items:\n          - key: API_KEY\n            path: api-key\n      - downwardAPI:\n  \
+      \        items:\n          - path: pod-name\n            fieldRef:\n              fieldPath: metadata.name\n\
+      MANIFEST\nkubectl -n cka-d04-workshop wait --for=condition=Ready pod/lab09-agent --timeout=180s\n\
+      kubectl -n cka-d04-workshop exec lab09-agent -- cat /settings/environment /settings/pod-name > answers/day04-lab09.txt\n"
+    automated: true
+  '04.10':
+    docs:
+    - title: Build content before serving traffic — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+    hint: 'Use two volumes: the ConfigMap is the input and emptyDir is the hand-off. The init container
+      and nginx must share the same emptyDir; the client should see the copied page rather than the default
+      nginx page.'
+    solution: "set -e\n\nkubectl -n cka-d04-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab10-source\ndata:\n  index.html: workshop-ready\n---\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: lab10-site\n  labels:\n    app: lab10-site\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: web\n    image: nginx:1.27\n    resources:\n      requests:\n    \
+      \    cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n \
+      \   volumeMounts:\n    - name: content\n      mountPath: /usr/share/nginx/html\n  initContainers:\n\
+      \  - name: prepare\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - cp /source/index.html /content/index.html\n    volumeMounts:\n    - name:\
+      \ source\n      mountPath: /source\n    - name: content\n      mountPath: /content\n  volumes:\n\
+      \  - name: source\n    configMap:\n      name: lab10-source\n  - name: content\n    emptyDir: {}\n\
+      ---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab10-site\nspec:\n  selector:\n    app:\
+      \ lab10-site\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: lab10-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d04-workshop wait --for=condition=Ready\
+      \ pod/lab10-site --timeout=180s\nkubectl -n cka-d04-workshop wait --for=condition=Ready pod/lab10-client\
+      \ --timeout=180s\nkubectl -n cka-d04-workshop get configmap,pod,service > answers/day04-lab10.txt\n"
+    automated: true
+  '04.11':
+    docs:
+    - title: Run a reproducible batch calculation — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/job/
+    hint: Read COUNT from the mounted file inside the container rather than hard-coding the answer. A
+      Job is complete only after its process exits successfully; use logs job/NAME for the report.
+    solution: "set -e\n\nkubectl -n cka-d04-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab11-input\ndata:\n  COUNT: '7'\n---\napiVersion: batch/v1\nkind: Job\nmetadata:\n\
+      \  name: lab11-report\nspec:\n  backoffLimit: 2\n  completions: 1\n  template:\n    spec:\n    \
+      \  restartPolicy: Never\n      containers:\n      - name: calculate\n        image: busybox:1.36\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        command:\n        - sh\n\
+      \        - -c\n        - n=$(cat /input/COUNT); total=0; i=1; while [ \"$i\" -le \"$n\" ]; do total=$((total+i));\n\
+      \          i=$((i+1)); done; echo total=$total\n        volumeMounts:\n        - name: input\n \
+      \         mountPath: /input\n      volumes:\n      - name: input\n        configMap:\n         \
+      \ name: lab11-input\nMANIFEST\nkubectl -n cka-d04-workshop wait --for=condition=Complete job/lab11-report\
+      \ --timeout=180s\nkubectl -n cka-d04-workshop logs job/lab11-report > answers/day04-lab11.txt\n"
+    automated: true
+  '04.12':
+    docs:
+    - title: Constrain storage and configuration object growth — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/policy/resource-quotas/
+    hint: Use object-count quotas so this task does not require every other exercise to specify compute
+      limits. A WaitForFirstConsumer claim will remain Pending until the consumer is scheduled.
+    solution: "set -e\n\nkubectl -n cka-d04-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ResourceQuota\n\
+      metadata:\n  name: lab12-budget\nspec:\n  hard:\n    count/configmaps: '30'\n    count/secrets:\
+      \ '30'\n    persistentvolumeclaims: '20'\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name:\
+      \ lab12-settings\ndata:\n  MODE: bounded\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name:\
+      \ lab12-key\ntype: Opaque\nstringData:\n  KEY: budget-key\n---\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+      metadata:\n  name: lab12-data\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n\
+      \      storage: 100Mi\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab12-consumer\nspec:\n\
+      \  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - echo \"$MODE\" > /data/mode.txt;\
+      \ sleep 86400\n    env:\n    - name: MODE\n      valueFrom:\n        configMapKeyRef:\n        \
+      \  name: lab12-settings\n          key: MODE\n    volumeMounts:\n    - name: data\n      mountPath:\
+      \ /data\n    - name: key\n      mountPath: /key\n      readOnly: true\n  volumes:\n  - name: data\n\
+      \    persistentVolumeClaim:\n      claimName: lab12-data\n  - name: key\n    secret:\n      secretName:\
+      \ lab12-key\nMANIFEST\nkubectl -n cka-d04-workshop wait --for=condition=Ready pod/lab12-consumer\
+      \ --timeout=180s\nkubectl -n cka-d04-workshop get configmap,persistentvolumeclaim,pod,resourcequota,secret\
+      \ > answers/day04-lab12.txt\n"
+    automated: true
+  '04.13':
+    docs:
+    - title: Create a StorageClass and verify topology-aware provisioning — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-persistent-volume-storage/
+    hint: With WaitForFirstConsumer, a Pending claim alone is expected. Let the scheduler select a node;
+      avoid nodeName, which bypasses scheduling and can leave the claim Pending.
+    solution: "set -e\n\nkubectl -n cka-d04-workshop apply -f - <<'MANIFEST'\napiVersion: storage.k8s.io/v1\n\
+      kind: StorageClass\nmetadata:\n  name: cka-d04-delayed\nprovisioner: rancher.io/local-path\nreclaimPolicy:\
+      \ Delete\nvolumeBindingMode: WaitForFirstConsumer\n---\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+      metadata:\n  name: delayed-data\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n\
+      \      storage: 100Mi\n  storageClassName: cka-d04-delayed\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: delayed-writer\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n\
+      \    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    volumeMounts:\n    - name: data\n\
+      \      mountPath: /data\n    command:\n    - sh\n    - -c\n    - sleep 86400\n  volumes:\n  - name:\
+      \ data\n    persistentVolumeClaim:\n      claimName: delayed-data\nMANIFEST\nkubectl -n cka-d04-workshop\
+      \ wait --for=condition=Ready pod/delayed-writer --timeout=180s\nkubectl -n cka-d04-workshop exec\
+      \ delayed-writer -- sh -c \"echo class-ready > /data/proof.txt\"\nkubectl -n cka-d04-workshop get\
+      \ persistentvolumeclaim,pod,storageclass > answers/day04-lab13.txt\n"
+    automated: true

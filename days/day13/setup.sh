@@ -71,3 +71,6 @@ spec:
 MANIFEST
 echo "Day 13 ready. Read: $ROOT/days/day13/TASKS.md"
 echo 'Inspect state: kubectl -n '"$NS"' get all'
+
+# Seed the independent multi-step workshops for exercises 6?12.
+python3 "$ROOT/lib/workshops.py" seed 13

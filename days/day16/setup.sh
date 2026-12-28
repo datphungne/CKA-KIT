@@ -45,3 +45,6 @@ spec:
           limits: {cpu: 200m, memory: 64Mi}
 MANIFEST
 echo "Day 16 ready. Read: $ROOT/days/day16/TASKS.md"
+
+# Seed the independent multi-step workshops for exercises 6?12.
+python3 "$ROOT/lib/workshops.py" seed 16

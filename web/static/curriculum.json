@@ -1,0 +1,126 @@
+{
+  "bootcampDays": 14,
+  "days": [
+    {
+      "day": 1,
+      "title": "Core Objects",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 2,
+      "title": "Workloads & Scheduling",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 3,
+      "title": "Services & Networking",
+      "exerciseCount": 14,
+      "manualCount": 0
+    },
+    {
+      "day": 4,
+      "title": "Persistent Storage",
+      "exerciseCount": 13,
+      "manualCount": 0
+    },
+    {
+      "day": 5,
+      "title": "Cluster Architecture & VM Track",
+      "exerciseCount": 19,
+      "manualCount": 9
+    },
+    {
+      "day": 6,
+      "title": "Cluster Maintenance",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 7,
+      "title": "App Troubleshooting",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 8,
+      "title": "Cluster Recovery",
+      "exerciseCount": 13,
+      "manualCount": 2
+    },
+    {
+      "day": 9,
+      "title": "Speed Challenge",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 10,
+      "title": "Mock Exam I",
+      "exerciseCount": 12,
+      "manualCount": 1
+    },
+    {
+      "day": 11,
+      "title": "Advanced Recovery",
+      "exerciseCount": 12,
+      "manualCount": 1
+    },
+    {
+      "day": 12,
+      "title": "Mock Exam II",
+      "exerciseCount": 12,
+      "manualCount": 1
+    },
+    {
+      "day": 13,
+      "title": "Final Speed Drills",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 14,
+      "title": "Final Mock Exam",
+      "exerciseCount": 12,
+      "manualCount": 1
+    },
+    {
+      "day": 15,
+      "title": "etcd & Control Plane",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 16,
+      "title": "Quotas & Autoscaling",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 17,
+      "title": "Pod Design & Security",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 18,
+      "title": "Advanced Networking",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 19,
+      "title": "Troubleshooting II",
+      "exerciseCount": 12,
+      "manualCount": 0
+    },
+    {
+      "day": 20,
+      "title": "CRDs & Operators",
+      "exerciseCount": 14,
+      "manualCount": 0
+    }
+  ],
+  "totalExercises": 253
+}

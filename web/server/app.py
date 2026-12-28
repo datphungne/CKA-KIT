@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import select
 import shutil
@@ -27,6 +27,7 @@ if os.name == "posix":
     import pty
     import fcntl
     import termios
+    import tty
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Request
 from fastapi.responses import JSONResponse
@@ -44,6 +45,9 @@ sys.path.insert(0, str(ROOT / 'lib'))
 from safety import MAX_DAY, snapshot, trusted_config
 from netguard import from_lab_network, lab_networks
 from hints import HintError, load_hints
+from curriculum import load_catalog
+from session_files import prepare_workspace
+from terminal_stream import ShellStartup, dimensions
 
 MAX_TERMINALS = 4
 
@@ -166,6 +170,11 @@ def status():
             'activeJob': next((j['id'] for j in list(_jobs.values())[::-1] if j['state'] == 'running'), None)}
 
 
+@app.get('/api/curriculum')
+def curriculum():
+    return load_catalog()
+
+
 @app.get('/api/day/{day}')
 def get_day(day: int):
     safe_day(day)
@@ -179,9 +188,9 @@ def get_day(day: int):
 
 
 @app.get('/api/resources/{day}')
-def resources(day: int):
+def resources(day: int, workshop: bool = False):
     safe_day(day)
-    ns = namespace(day)
+    ns = namespace(day) + ('-workshop' if workshop else '')
     kinds = ['pods', 'deployments', 'services', 'events', 'nodes']
     try:
         with ThreadPoolExecutor(max_workers=5) as pool:
@@ -215,11 +224,13 @@ def resources(day: int):
 
 
 class Action(BaseModel):
-    action: Literal['create-cluster', 'doctor', 'setup', 'verify', 'cleanup']
+    action: Literal['create-cluster', 'doctor', 'setup', 'verify', 'cleanup', 'switch-day']
     day: int = Field(default=1, ge=1, le=MAX_DAY)
 
 
 def command_for(req: Action) -> list[str]:
+    if req.action == 'switch-day':
+        return [sys.executable, str(ROOT / 'lib/day_session.py'), str(req.day)]
     scripts = {
         'create-cluster': [str(ROOT / 'cluster/create-kind.sh')],
         'doctor': [str(ROOT / 'cluster/doctor.sh')],
@@ -305,20 +316,48 @@ def health():
 
 
 def terminal_config(day: int) -> str:
-    return snapshot(safe_day(day))
+    config = snapshot(safe_day(day))
+    try:
+        prepare_workspace(day)
+        return config
+    except Exception:
+        Path(config).unlink(missing_ok=True)
+        raise
 
 
-def terminal_command(day, config, name):
+def terminal_workspace_mount(day):
+    safe_day(day)
+    result = cli(['docker', 'volume', 'inspect', 'cka-kit-answers'])
+    if not result['ok']:
+        raise RuntimeError('Lab workspace volume is unavailable')
+    volumes = json.loads(result['stdout'])
+    volume = volumes[0] if len(volumes) == 1 else {}
+    mount = str(volume.get('Mountpoint', ''))
+    base = PurePosixPath(mount)
+    if (volume.get('Name') != 'cka-kit-answers' or volume.get('Driver') != 'local'
+            or not base.is_absolute() or base.parts[-2:] != ('cka-kit-answers', '_data')
+            or '..' in base.parts or any(c in mount for c in ',\n\r')):
+        raise RuntimeError('REFUSED: unexpected lab workspace volume path')
+    # Docker 20.x cannot parse volume-subpath. Bind only the selected day inside
+    # the daemon-reported local lab volume, never an arbitrary host directory.
+    return f'type=bind,src={base / f"day{day:02d}"},dst=/workspace'
+
+
+def terminal_command(day, config, name, ready_nonce=None):
     if os.environ.get('CKA_CONTAINER') != '1':
         raise RuntimeError('Start with docker compose up --build for the isolated terminal.')
+    safe_day(day)
     return ['docker', 'run', '--rm', '--init', '-it', '--name', name, '--label', 'cka-kit.terminal=1',
+            '--label', f'cka-kit.day={day:02d}',
             '--network', 'kind', '--cap-drop=ALL', '--security-opt=no-new-privileges',
             '--memory=512m', '--pids-limit=128',
-            '-v', 'cka-kit-config:/lab:ro', '-v', 'cka-kit-answers:/workspace/answers',
+            '-v', 'cka-kit-config:/lab:ro',
+            '--mount', terminal_workspace_mount(day),
             '-e', f'KUBECONFIG={config}', '-e', f'CKA_NS={namespace(day)}',
             '-e', 'TERM=xterm-256color', '-e', 'HISTFILE=/dev/null',
             '-e', f'CKA_DAY={day:02d}',
-            'cka-kit:local', 'bash', '--noprofile', '--rcfile', '/workspace/web/terminal.bashrc', '-i']
+            '-e', f'CKA_READY_NONCE={ready_nonce or uuid.uuid4().hex}',
+            'cka-kit:local', 'bash', '--noprofile', '--rcfile', '/opt/cka-terminal.bashrc', '-i']
 
 
 def reap_terminal_container(name: str, attempts: int = 3, delay: float = 1.0) -> bool:
@@ -337,7 +376,7 @@ async def terminal(ws: WebSocket, day: int):
     # HTTP middleware does not run for WebSockets, so repeat the network check here.
     from_lab = await lab_client(ws.client)
     # No await between the capacity check and the reservation, so concurrent handshakes cannot exceed the cap.
-    if from_lab or not 1 <= day <= MAX_DAY or not local_origin(ws.headers) or len(_terminals) >= MAX_TERMINALS:
+    if from_lab or not 1 <= day <= MAX_DAY or not local_origin(ws.headers) or _busy.locked() or len(_terminals) >= MAX_TERMINALS:
         await ws.close(code=1008)
         return
     name = 'cka-terminal-' + uuid.uuid4().hex[:12]
@@ -349,8 +388,17 @@ async def terminal(ws: WebSocket, day: int):
     try:
         await ws.accept()
         config = await asyncio.to_thread(terminal_config, day)
-        args = terminal_command(day, config, name)
+        if _busy.locked():
+            raise RuntimeError('Wait for the lab action to finish before reconnecting the terminal.')
+        nonce = uuid.uuid4().hex
+        startup = ShellStartup(nonce)
+        args = terminal_command(day, config, name, nonce)
+        current_size = dimensions(ws.query_params.get('cols', 110), ws.query_params.get('rows', 28))
         master, slave = pty.openpty()
+        # The outer PTY is a transport bridge. Its line discipline must never
+        # echo/cook input on top of the container's own interactive terminal.
+        tty.setraw(slave)
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', current_size[1], current_size[0], 0, 0))
         # Docker allocates the controlling terminal inside the isolated container.
         child = subprocess.Popen(args, stdin=slave, stdout=slave, stderr=slave,
                                  start_new_session=True, close_fds=True)
@@ -373,9 +421,19 @@ async def terminal(ws: WebSocket, day: int):
                     break
                 if not data:
                     break
-                await ws.send_text(decoder.decode(data))
+                output, became_ready = startup.feed(decoder.decode(data))
+                if output:
+                    await ws.send_text(output)
+                if became_ready:
+                    # Control frames are binary so terminal output containing
+                    # JSON can never be mistaken for the startup handshake.
+                    await ws.send_bytes(b'\x01')
+            tail = startup.flush()
+            if tail:
+                await ws.send_text(tail)
 
         async def receive_input():
+            nonlocal current_size
             while True:
                 message = await ws.receive_text()
                 if len(message) > 65536:
@@ -384,6 +442,8 @@ async def terminal(ws: WebSocket, day: int):
                 if not isinstance(data, dict):
                     raise ValueError('Expected an object')
                 if data.get('type') == 'input' and isinstance(data.get('data'), str):
+                    if not startup.ready:
+                        continue
                     remaining = data['data'].encode('utf-8')
                     while remaining:
                         try:
@@ -392,8 +452,10 @@ async def terminal(ws: WebSocket, day: int):
                         except BlockingIOError:
                             await asyncio.sleep(0.01)
                 elif data.get('type') == 'resize':
-                    cols = max(20, min(int(data.get('cols', 110)), 300))
-                    rows = max(5, min(int(data.get('rows', 28)), 100))
+                    cols, rows = dimensions(data.get('cols', 110), data.get('rows', 28))
+                    if (cols, rows) == current_size:
+                        continue
+                    current_size = (cols, rows)
                     fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
                     if child.poll() is None:
                         os.killpg(child.pid, signal.SIGWINCH)

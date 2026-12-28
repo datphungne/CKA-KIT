@@ -1,150 +1,305 @@
-# Progressive help for Day 20. Solutions assume namespace cka-d20 is the default.
 exercises:
-  "20.1":
+  '20.1':
     docs:
-      - title: Extend the Kubernetes API with CustomResourceDefinitions
-        url: https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/
-      - title: Custom Resources
-        url: https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/
-    hint: >-
-      The CRD name must be `<plural>.<group>`. Each entry in `spec.versions` needs `served`, `storage`
-      and a `schema.openAPIV3Schema`; put `required: [schedule]` and the `minimum` on the `spec`
-      object's properties. Wait for the `Established` condition before creating objects.
+    - title: Extend the Kubernetes API with CustomResourceDefinitions
+      url: https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/
+    - title: Custom Resources
+      url: https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/
+    hint: 'The CRD name must be `<plural>.<group>`. Each entry in `spec.versions` needs `served`, `storage`
+      and a `schema.openAPIV3Schema`; put `required: [schedule]` and the `minimum` on the `spec` object''s
+      properties. Wait for the `Established` condition before creating objects.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: apiextensions.k8s.io/v1
-      kind: CustomResourceDefinition
-      metadata:
-        name: backups.cka.io
-      spec:
-        group: cka.io
-        scope: Namespaced
-        names:
-          kind: Backup
-          plural: backups
-          singular: backup
-          shortNames: [bk]
-        versions:
-        - name: v1
-          served: true
-          storage: true
-          schema:
-            openAPIV3Schema:
-              type: object
-              properties:
-                spec:
-                  type: object
-                  required: [schedule]
-                  properties:
-                    schedule: {type: string}
-                    retention: {type: integer, minimum: 1}
-      EOF
-      kubectl wait --for=condition=Established crd/backups.cka.io --timeout=60s
-      # The schema reaches the OpenAPI document a few seconds after Established.
-      for i in $(seq 1 30); do kubectl explain backup.spec >/dev/null 2>&1 && break; sleep 2; done
-      kubectl explain backup.spec
-  "20.2":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\n\
+      metadata:\n  name: backups.cka.io\nspec:\n  group: cka.io\n  scope: Namespaced\n  names:\n    kind:\
+      \ Backup\n    plural: backups\n    singular: backup\n    shortNames: [bk]\n  versions:\n  - name:\
+      \ v1\n    served: true\n    storage: true\n    schema:\n      openAPIV3Schema:\n        type: object\n\
+      \        properties:\n          spec:\n            type: object\n            required: [schedule]\n\
+      \            properties:\n              schedule: {type: string}\n              retention: {type:\
+      \ integer, minimum: 1}\nEOF\nkubectl wait --for=condition=Established crd/backups.cka.io --timeout=60s\n\
+      # The schema reaches the OpenAPI document a few seconds after Established.\nfor i in $(seq 1 30);\
+      \ do kubectl explain backup.spec >/dev/null 2>&1 && break; sleep 2; done\nkubectl explain backup.spec\n"
+  '20.2':
     docs:
-      - title: CustomResourceDefinitions — validation
-        url: https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/#validation
-    hint: >-
-      Create the object with `apiVersion: cka.io/v1`, `kind: Backup`. The API server validates it
-      against the schema, so `retention: 0` is rejected before it is stored.
+    - title: CustomResourceDefinitions — validation
+      url: https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/#validation
+    hint: 'Create the object with `apiVersion: cka.io/v1`, `kind: Backup`. The API server validates it
+      against the schema, so `retention: 0` is rejected before it is stored.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: cka.io/v1
-      kind: Backup
-      metadata:
-        name: nightly
-      spec:
-        schedule: "0 2 * * *"
-        retention: 7
-      EOF
-      kubectl apply -f - 2>&1 <<'EOF' | tee answers/day20-invalid.txt || true
-      apiVersion: cka.io/v1
-      kind: Backup
-      metadata:
-        name: broken
-      spec:
-        schedule: "0 3 * * *"
-        retention: 0
-      EOF
-      kubectl get bk
-  "20.3":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: cka.io/v1\nkind: Backup\nmetadata:\n  name: nightly\n\
+      spec:\n  schedule: \"0 2 * * *\"\n  retention: 7\nEOF\nkubectl apply -f - 2>&1 <<'EOF' | tee answers/day20-invalid.txt\
+      \ || true\napiVersion: cka.io/v1\nkind: Backup\nmetadata:\n  name: broken\nspec:\n  schedule: \"\
+      0 3 * * *\"\n  retention: 0\nEOF\nkubectl get bk\n"
+  '20.3':
     docs:
-      - title: helm upgrade
-        url: https://helm.sh/docs/helm/helm_upgrade/
-      - title: helm rollback
-        url: https://helm.sh/docs/helm/helm_rollback/
-      - title: helm history
-        url: https://helm.sh/docs/helm/helm_history/
-    hint: >-
-      Each install/upgrade/rollback is a numbered revision. `helm history` shows them; `helm rollback
+    - title: helm upgrade
+      url: https://helm.sh/docs/helm/helm_upgrade/
+    - title: helm rollback
+      url: https://helm.sh/docs/helm/helm_rollback/
+    - title: helm history
+      url: https://helm.sh/docs/helm/helm_history/
+    hint: Each install/upgrade/rollback is a numbered revision. `helm history` shows them; `helm rollback
       <release> <revision>` re-applies an old one as a **new** revision. Add `--wait` so Helm waits for
       the rollout.
     automated: true
-    solution: |
-      helm install rollback-web charts/mini-web -n cka-d20 --wait --timeout 3m
+    solution: 'helm install rollback-web charts/mini-web -n cka-d20 --wait --timeout 3m
+
       helm upgrade rollback-web charts/mini-web -n cka-d20 --reuse-values --set image.tag=does-not-exist
+
       kubectl rollout status deployment/mini-web --timeout=30s || echo "rollout stuck: bad image (expected)"
+
       helm -n cka-d20 history rollback-web
+
       helm rollback rollback-web 1 -n cka-d20 --wait --timeout 3m
+
       helm -n cka-d20 history rollback-web
-      kubectl get deployment mini-web -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
-  "20.4":
+
+      kubectl get deployment mini-web -o jsonpath=''{.spec.template.spec.containers[0].image}{"\n"}''
+
+      '
+  '20.4':
     docs:
-      - title: Declarative management with Kustomize
-        url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
-    hint: >-
-      An overlay's `kustomization.yaml` lists `resources: [../../base]` and transformers:
-      `namespace`, `namePrefix`, `labels` and a `configMapGenerator` (generated names get a content
-      hash). Render with `kubectl kustomize` before `kubectl apply -k`.
+    - title: Declarative management with Kustomize
+      url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
+    hint: 'An overlay''s `kustomization.yaml` lists `resources: [../../base]` and transformers: `namespace`,
+      `namePrefix`, `labels` and a `configMapGenerator` (generated names get a content hash). Render with
+      `kubectl kustomize` before `kubectl apply -k`.'
     automated: true
-    solution: |
-      K=answers/day20-kustomize
-      mkdir -p $K/base $K/overlays/prod
-      cp materials/kustomize/base/* $K/base/
-      cat > $K/overlays/prod/kustomization.yaml <<'EOF'
-      apiVersion: kustomize.config.k8s.io/v1beta1
-      kind: Kustomization
-      namespace: cka-d20
-      namePrefix: prod-
-      labels:
-      - pairs:
-          env: prod
-      resources:
-      - ../../base
-      configMapGenerator:
-      - name: web-config
-        literals:
-        - MODE=prod
-      EOF
-      kubectl kustomize $K/overlays/prod
-      kubectl apply -k $K/overlays/prod
-      kubectl rollout status deployment/prod-overlay-web --timeout=180s
-      kubectl get deployment,configmap -l env=prod
-  "20.5":
+    solution: "K=answers/day20-kustomize\nmkdir -p $K/base $K/overlays/prod\ncp materials/kustomize/base/*\
+      \ $K/base/\ncat > $K/overlays/prod/kustomization.yaml <<'EOF'\napiVersion: kustomize.config.k8s.io/v1beta1\n\
+      kind: Kustomization\nnamespace: cka-d20\nnamePrefix: prod-\nlabels:\n- pairs:\n    env: prod\nresources:\n\
+      - ../../base\nconfigMapGenerator:\n- name: web-config\n  literals:\n  - MODE=prod\nEOF\nkubectl\
+      \ kustomize $K/overlays/prod\nkubectl apply -k $K/overlays/prod\nkubectl rollout status deployment/prod-overlay-web\
+      \ --timeout=180s\nkubectl get deployment,configmap -l env=prod\n"
+  '20.5':
     docs:
-      - title: Container Runtimes
-        url: https://kubernetes.io/docs/setup/production-environment/container-runtimes/
-      - title: Network Plugins
-        url: https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/
-      - title: Storage Classes
-        url: https://kubernetes.io/docs/concepts/storage/storage-classes/
-    hint: >-
-      The runtime is in each node's status (`kubectl get nodes -o wide`, CONTAINER-RUNTIME column).
-      The CNI shows up as its DaemonSet/namespace and as config in `/etc/cni/net.d` on a node. The
-      StorageClass `PROVISIONER` column names the storage backend.
+    - title: Container Runtimes
+      url: https://kubernetes.io/docs/setup/production-environment/container-runtimes/
+    - title: Network Plugins
+      url: https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/
+    - title: Storage Classes
+      url: https://kubernetes.io/docs/concepts/storage/storage-classes/
+    hint: The runtime is in each node's status (`kubectl get nodes -o wide`, CONTAINER-RUNTIME column).
+      The CNI shows up as its DaemonSet/namespace and as config in `/etc/cni/net.d` on a node. The StorageClass
+      `PROVISIONER` column names the storage backend.
     automated: true
-    solution: |
-      RUNTIME=$(kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.containerRuntimeVersion}')
-      kubectl get daemonsets -A | grep -i -E 'calico|cilium|flannel|weave' || true
-      PROVISIONER=$(kubectl get storageclass -o jsonpath='{.items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")].provisioner}')
-      kubectl get csidrivers || true
-      {
-        echo "Container runtime (CRI): $RUNTIME"
-        echo "CNI plugin: calico (calico-node DaemonSet in calico-system)"
-        echo "Default StorageClass provisioner: $PROVISIONER"
-      } | tee answers/day20-interfaces.txt
+    solution: "RUNTIME=$(kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.containerRuntimeVersion}')\n\
+      kubectl get daemonsets -A | grep -i -E 'calico|cilium|flannel|weave' || true\nPROVISIONER=$(kubectl\
+      \ get storageclass -o jsonpath='{.items[?(@.metadata.annotations.storageclass\\.kubernetes\\.io/is-default-class==\"\
+      true\")].provisioner}')\nkubectl get csidrivers || true\n{\n  echo \"Container runtime (CRI): $RUNTIME\"\
+      \n  echo \"CNI plugin: calico (calico-node DaemonSet in calico-system)\"\n  echo \"Default StorageClass\
+      \ provisioner: $PROVISIONER\"\n} | tee answers/day20-interfaces.txt\n"
+  '20.6':
+    docs:
+    - title: Promote an application through a Kustomize overlay — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
+    hint: Use the replicas and images transformers in the overlay, plus labels with includeTemplates true.
+      Render first so you can verify namespace and selectors before applying; the grader also inspects
+      your actual overlay files.
+    solution: "set -e\nmkdir -p answers/day20-lab06/base answers/day20-lab06/prod\ncat > answers/day20-lab06/base/resources.yaml\
+      \ <<'BASE'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab06-app\nspec:\n  replicas:\
+      \ 1\n  selector:\n    matchLabels:\n      app: lab06-app\n  template:\n    metadata:\n      labels:\n\
+      \        app: lab06-app\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n\
+      \      - name: web\n        image: nginx:1.26\n        resources:\n          requests:\n       \
+      \     cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n           \
+      \ memory: 128Mi\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab06-app\nspec:\n  selector:\n\
+      \    app: lab06-app\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\nBASE\nprintf 'resources:\\\
+      n- resources.yaml\\n' > answers/day20-lab06/base/kustomization.yaml\ncat > answers/day20-lab06/prod/kustomization.yaml\
+      \ <<'OVERLAY'\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nnamespace: cka-d20-workshop\n\
+      resources:\n- ../base\nimages:\n- name: nginx\n  newTag: '1.27'\nreplicas:\n- name: lab06-app\n\
+      \  count: 2\nlabels:\n- pairs:\n    environment: prod\n  includeTemplates: true\nconfigMapGenerator:\n\
+      - name: lab06-settings\n  literals:\n  - MODE=production\ngeneratorOptions:\n  disableNameSuffixHash:\
+      \ true\nOVERLAY\nkubectl kustomize answers/day20-lab06/prod > answers/day20-lab06.txt\nkubectl apply\
+      \ -k answers/day20-lab06/prod\nkubectl -n cka-d20-workshop rollout status deploy/lab06-app --timeout=180s\n"
+    automated: true
+  '20.7':
+    docs:
+    - title: Release a configured application — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+    hint: Build the ConfigMap and Secret first, then use valueFrom key references in the Pod template.
+      Match the Service selector to the Deployment and wait for readiness before testing from a client.
+    solution: "set -e\n\nkubectl -n cka-d20-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab07-settings\ndata:\n  MODE: production\n  REGION: local\n---\napiVersion:\
+      \ v1\nkind: Secret\nmetadata:\n  name: lab07-credentials\ntype: Opaque\nstringData:\n  TOKEN: practice-token\n\
+      ---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab07-api\nspec:\n  replicas: 2\n\
+      \  selector:\n    matchLabels:\n      app: lab07-api\n  template:\n    metadata:\n      labels:\n\
+      \        app: lab07-api\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n\
+      \      - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n       \
+      \     cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n           \
+      \ memory: 128Mi\n        env:\n        - name: MODE\n          valueFrom:\n            configMapKeyRef:\n\
+      \              name: lab07-settings\n              key: MODE\n        - name: REGION\n         \
+      \ valueFrom:\n            configMapKeyRef:\n              name: lab07-settings\n              key:\
+      \ REGION\n        - name: TOKEN\n          valueFrom:\n            secretKeyRef:\n             \
+      \ name: lab07-credentials\n              key: TOKEN\n        readinessProbe:\n          httpGet:\n\
+      \            path: /\n            port: 80\n          initialDelaySeconds: 1\n          periodSeconds:\
+      \ 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab07-api\nspec:\n  selector:\n    app:\
+      \ lab07-api\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: lab07-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d20-workshop rollout status deployment/lab07-api\
+      \ --timeout=180s\nkubectl -n cka-d20-workshop wait --for=condition=Ready pod/lab07-client --timeout=180s\n\
+      kubectl -n cka-d20-workshop exec deploy/lab07-api -- printenv MODE REGION > answers/day20-lab07.txt\n\
+      kubectl -n cka-d20-workshop get deploy lab07-api >> answers/day20-lab07.txt\n"
+    automated: true
+  '20.8':
+    docs:
+    - title: Schedule and test a maintenance job — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+    hint: A suspended CronJob still supplies a template for kubectl create job --from=cronjob/NAME. Set
+      the environment reference in jobTemplate.spec.template.spec, not at the CronJob top level.
+    solution: "set -e\n\nkubectl -n cka-d20-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab08-config\ndata:\n  MESSAGE: maintenance-ok\n---\napiVersion: batch/v1\nkind:\
+      \ CronJob\nmetadata:\n  name: lab08-maintenance\nspec:\n  schedule: '*/15 * * * *'\n  concurrencyPolicy:\
+      \ Forbid\n  suspend: true\n  successfulJobsHistoryLimit: 2\n  failedJobsHistoryLimit: 1\n  jobTemplate:\n\
+      \    spec:\n      template:\n        spec:\n          restartPolicy: Never\n          containers:\n\
+      \          - name: run\n            image: busybox:1.36\n            resources:\n              requests:\n\
+      \                cpu: 25m\n                memory: 16Mi\n              limits:\n               \
+      \ cpu: 200m\n                memory: 128Mi\n            command:\n            - sh\n           \
+      \ - -c\n            - echo \"$MESSAGE\"\n            env:\n            - name: MESSAGE\n       \
+      \       valueFrom:\n                configMapKeyRef:\n                  name: lab08-config\n   \
+      \               key: MESSAGE\nMANIFEST\nkubectl -n cka-d20-workshop create job lab08-once --from=cronjob/lab08-maintenance\n\
+      kubectl -n cka-d20-workshop wait --for=condition=Complete job/lab08-once --timeout=180s\nkubectl\
+      \ -n cka-d20-workshop logs job/lab08-once > answers/day20-lab08.txt\n"
+    automated: true
+  '20.9':
+    docs:
+    - title: Give an application least-privilege access — Kubernetes documentation
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    hint: Bind a Role to a ServiceAccount subject in the same namespace. Test effective permissions with
+      kubectl auth can-i --as=system:serviceaccount:NAMESPACE:NAME; a denied can-i exits 1, which is expected.
+    solution: "set -e\n\nkubectl -n cka-d20-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ServiceAccount\n\
+      metadata:\n  name: lab09-reader\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n\
+      \  name: lab09-read\nrules:\n- apiGroups:\n  - ''\n  resources:\n  - pods\n  - configmaps\n  verbs:\n\
+      \  - get\n  - list\n  - watch\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\n\
+      metadata:\n  name: lab09-binding\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n\
+      \  name: lab09-read\nsubjects:\n- kind: ServiceAccount\n  name: lab09-reader\n  namespace: cka-d20-workshop\n\
+      ---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab09-inspector\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n  serviceAccountName: lab09-reader\n  automountServiceAccountToken:\
+      \ false\nMANIFEST\nkubectl -n cka-d20-workshop wait --for=condition=Ready pod/lab09-inspector --timeout=180s\n\
+      : > answers/day20-lab09.txt\nprintf \"list pods: \" >> answers/day20-lab09.txt; kubectl -n cka-d20-workshop\
+      \ auth can-i list pods --as=system:serviceaccount:cka-d20-workshop:lab09-reader >> answers/day20-lab09.txt\
+      \ || true\nprintf \"get configmaps: \" >> answers/day20-lab09.txt; kubectl -n cka-d20-workshop auth\
+      \ can-i get configmaps --as=system:serviceaccount:cka-d20-workshop:lab09-reader >> answers/day20-lab09.txt\
+      \ || true\nprintf \"delete pods: \" >> answers/day20-lab09.txt; kubectl -n cka-d20-workshop auth\
+      \ can-i delete pods --as=system:serviceaccount:cka-d20-workshop:lab09-reader >> answers/day20-lab09.txt\
+      \ || true\nprintf \"get secrets: \" >> answers/day20-lab09.txt; kubectl -n cka-d20-workshop auth\
+      \ can-i get secrets --as=system:serviceaccount:cka-d20-workshop:lab09-reader >> answers/day20-lab09.txt\
+      \ || true\n"
+    automated: true
+  '20.10':
+    docs:
+    - title: Assemble a read-only projected configuration — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/
+    hint: A projected volume accepts configMap, secret and downwardAPI sources together. Use each source
+      items mapping to rename its output file and set readOnly on the container mount.
+    solution: "set -e\n\nkubectl -n cka-d20-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab10-config\ndata:\n  APP_ENV: stage\n---\napiVersion: v1\nkind: Secret\nmetadata:\n\
+      \  name: lab10-secret\ntype: Opaque\nstringData:\n  API_KEY: practice-key\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: lab10-agent\n  labels:\n    app: lab10-agent\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    volumeMounts:\n    - name: settings\n      mountPath: /settings\n      readOnly: true\n   \
+      \ command:\n    - sh\n    - -c\n    - sleep 86400\n  volumes:\n  - name: settings\n    projected:\n\
+      \      sources:\n      - configMap:\n          name: lab10-config\n          items:\n          -\
+      \ key: APP_ENV\n            path: environment\n      - secret:\n          name: lab10-secret\n \
+      \         items:\n          - key: API_KEY\n            path: api-key\n      - downwardAPI:\n  \
+      \        items:\n          - path: pod-name\n            fieldRef:\n              fieldPath: metadata.name\n\
+      MANIFEST\nkubectl -n cka-d20-workshop wait --for=condition=Ready pod/lab10-agent --timeout=180s\n\
+      kubectl -n cka-d20-workshop exec lab10-agent -- cat /settings/environment /settings/pod-name > answers/day20-lab10.txt\n"
+    automated: true
+  '20.11':
+    docs:
+    - title: Cut traffic over to a green release — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    hint: Mount each index.html into nginx using subPath, and switch only the Service selector for cutover.
+      Verifying the green Pod directly does not prove that the live Service routes to it.
+    solution: "set -e\n\nkubectl -n cka-d20-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab11-blue-content\ndata:\n  index.html: release=blue\n---\napiVersion: apps/v1\n\
+      kind: Deployment\nmetadata:\n  name: lab11-blue\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n\
+      \      app: lab11-blue\n  template:\n    metadata:\n      labels:\n        app: lab11-blue\n   \
+      \ spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image:\
+      \ nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n            memory:\
+      \ 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n        volumeMounts:\n\
+      \        - name: page\n          mountPath: /usr/share/nginx/html/index.html\n          subPath:\
+      \ index.html\n      volumes:\n      - name: page\n        configMap:\n          name: lab11-blue-content\n\
+      ---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: lab11-green-content\ndata:\n  index.html:\
+      \ release=green\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab11-green\nspec:\n\
+      \  replicas: 1\n  selector:\n    matchLabels:\n      app: lab11-green\n  template:\n    metadata:\n\
+      \      labels:\n        app: lab11-green\n    spec:\n      terminationGracePeriodSeconds: 1\n  \
+      \    containers:\n      - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n\
+      \            cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n    \
+      \        memory: 128Mi\n        volumeMounts:\n        - name: page\n          mountPath: /usr/share/nginx/html/index.html\n\
+      \          subPath: index.html\n      volumes:\n      - name: page\n        configMap:\n       \
+      \   name: lab11-green-content\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab11-live\n\
+      spec:\n  selector:\n    app: lab11-green\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab11-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d20-workshop rollout\
+      \ status deployment/lab11-blue --timeout=180s\nkubectl -n cka-d20-workshop rollout status deployment/lab11-green\
+      \ --timeout=180s\nkubectl -n cka-d20-workshop wait --for=condition=Ready pod/lab11-client --timeout=180s\n\
+      kubectl -n cka-d20-workshop exec lab11-client -- wget -T 3 -qO- http://lab11-live > answers/day20-lab11.txt\n"
+    automated: true
+  '20.12':
+    docs:
+    - title: Run a reproducible batch calculation — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/job/
+    hint: Read COUNT from the mounted file inside the container rather than hard-coding the answer. A
+      Job is complete only after its process exits successfully; use logs job/NAME for the report.
+    solution: "set -e\n\nkubectl -n cka-d20-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab12-input\ndata:\n  COUNT: '7'\n---\napiVersion: batch/v1\nkind: Job\nmetadata:\n\
+      \  name: lab12-report\nspec:\n  backoffLimit: 2\n  completions: 1\n  template:\n    spec:\n    \
+      \  restartPolicy: Never\n      containers:\n      - name: calculate\n        image: busybox:1.36\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        command:\n        - sh\n\
+      \        - -c\n        - n=$(cat /input/COUNT); total=0; i=1; while [ \"$i\" -le \"$n\" ]; do total=$((total+i));\n\
+      \          i=$((i+1)); done; echo total=$total\n        volumeMounts:\n        - name: input\n \
+      \         mountPath: /input\n      volumes:\n      - name: input\n        configMap:\n         \
+      \ name: lab12-input\nMANIFEST\nkubectl -n cka-d20-workshop wait --for=condition=Complete job/lab12-report\
+      \ --timeout=180s\nkubectl -n cka-d20-workshop logs job/lab12-report > answers/day20-lab12.txt\n"
+    automated: true
+  '20.13':
+    docs:
+    - title: Install and configure an operator with Helm — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    hint: The chart includes its CRD under crds/. Wait for the operator rollout, then apply a WebApp.
+      Inspect controller logs if the custom resource exists but its children do not.
+    solution: "set -e\nhelm upgrade --install web-operator charts/training-operator -n cka-d20-workshop\
+      \ --wait --timeout 180s\nkubectl -n cka-d20-workshop apply -f - <<'MANIFEST'\napiVersion: training.cka.io/v1\n\
+      kind: WebApp\nmetadata:\n  name: demo\nspec:\n  message: operator-ready\n  replicas: 2\n---\napiVersion:\
+      \ v1\nkind: Pod\nmetadata:\n  name: operator-client\nspec:\n  terminationGracePeriodSeconds: 1\n\
+      \  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n   \
+      \     cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d20-workshop wait\
+      \ --for=condition=Ready pod/operator-client --timeout=180s\nfor i in $(seq 1 60); do kubectl -n\
+      \ cka-d20-workshop get deploy demo >/dev/null 2>&1 && break; sleep 2; done\nkubectl -n cka-d20-workshop\
+      \ rollout status deploy/demo --timeout=180s\nkubectl -n cka-d20-workshop wait --for=condition=Ready\
+      \ webapp/demo --timeout=120s\nkubectl -n cka-d20-workshop get pod,webapp > answers/day20-lab13.txt\n"
+    automated: true
+  '20.14':
+    docs:
+    - title: Verify operator updates and self-healing — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    hint: The operator, not a one-time apply command, must recreate the missing Deployment. Change spec
+      on the custom resource and inspect its observedGeneration and Ready condition.
+    solution: "set -e\nhelm upgrade --install web-operator charts/training-operator -n cka-d20-workshop\
+      \ --wait --timeout 180s\nkubectl -n cka-d20-workshop apply -f - <<'BEFORE'\napiVersion: training.cka.io/v1\n\
+      kind: WebApp\nmetadata:\n  name: healing\nspec:\n  message: before\n  replicas: 1\nBEFORE\nfor i\
+      \ in $(seq 1 60); do kubectl -n cka-d20-workshop get deploy healing >/dev/null 2>&1 && break; sleep\
+      \ 2; done\nkubectl -n cka-d20-workshop rollout status deploy/healing --timeout=180s\nkubectl -n\
+      \ cka-d20-workshop apply -f - <<'MANIFEST'\napiVersion: training.cka.io/v1\nkind: WebApp\nmetadata:\n\
+      \  name: healing\nspec:\n  message: after\n  replicas: 2\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: healing-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n\
+      \    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - sleep 86400\nMANIFEST\nkubectl -n cka-d20-workshop wait --for=condition=Ready pod/healing-client\
+      \ --timeout=180s\nkubectl -n cka-d20-workshop delete deployment healing --wait=true\nfor i in $(seq\
+      \ 1 60); do kubectl -n cka-d20-workshop get deploy healing >/dev/null 2>&1 && break; sleep 2; done\n\
+      kubectl -n cka-d20-workshop rollout status deploy/healing --timeout=180s\nfor i in $(seq 1 30);\
+      \ do BODY=$(kubectl -n cka-d20-workshop exec healing-client -- wget -T 3 -qO- http://healing) &&\
+      \ [ \"$BODY\" = after ] && break; sleep 2; done\n[ \"$BODY\" = after ]\nkubectl -n cka-d20-workshop\
+      \ wait --for=condition=Ready webapp/healing --timeout=120s\nkubectl -n cka-d20-workshop get pod,webapp\
+      \ > answers/day20-lab14.txt\n"
+    automated: true

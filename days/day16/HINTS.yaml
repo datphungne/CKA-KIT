@@ -1,133 +1,247 @@
-# Progressive help for Day 16. Solutions assume namespace cka-d16 is the default.
 exercises:
-  "16.1":
+  '16.1':
     docs:
-      - title: Resource Quotas
-        url: https://kubernetes.io/docs/concepts/policy/resource-quotas/
-      - title: Limit Ranges
-        url: https://kubernetes.io/docs/concepts/policy/limit-range/
-      - title: Configure default memory requests and limits for a namespace
-        url: https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-default-namespace/
-    hint: >-
-      `kubectl create quota ns-quota --hard=...` takes a comma list. LimitRange has no generator:
-      write it with `type: Container`, `default` (= limits) and `defaultRequest`. Order matters —
-      once a quota tracks requests/limits, Pods without them are rejected unless a LimitRange fills
-      them in.
+    - title: Resource Quotas
+      url: https://kubernetes.io/docs/concepts/policy/resource-quotas/
+    - title: Limit Ranges
+      url: https://kubernetes.io/docs/concepts/policy/limit-range/
+    - title: Configure default memory requests and limits for a namespace
+      url: https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-default-namespace/
+    hint: '`kubectl create quota ns-quota --hard=...` takes a comma list. LimitRange has no generator:
+      write it with `type: Container`, `default` (= limits) and `defaultRequest`. Order matters — once
+      a quota tracks requests/limits, Pods without them are rejected unless a LimitRange fills them in.'
     automated: true
-    solution: |
-      kubectl create quota ns-quota --hard=pods=20,requests.cpu=2,requests.memory=2Gi,limits.cpu=4,limits.memory=4Gi
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: LimitRange
-      metadata:
-        name: ns-limits
-      spec:
-        limits:
-        - type: Container
-          defaultRequest: {cpu: 100m, memory: 64Mi}
-          default: {cpu: 200m, memory: 128Mi}
-      EOF
-      kubectl run defaulted --image=nginx:1.27
-      kubectl wait --for=condition=Ready pod/defaulted --timeout=120s
-      kubectl get pod defaulted -o jsonpath='{.spec.containers[0].resources}{"\n"}'
-      kubectl describe quota ns-quota
-  "16.2":
+    solution: "kubectl create quota ns-quota --hard=pods=20,requests.cpu=2,requests.memory=2Gi,limits.cpu=4,limits.memory=4Gi\n\
+      kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: LimitRange\nmetadata:\n  name: ns-limits\nspec:\n\
+      \  limits:\n  - type: Container\n    defaultRequest: {cpu: 100m, memory: 64Mi}\n    default: {cpu:\
+      \ 200m, memory: 128Mi}\nEOF\nkubectl run defaulted --image=nginx:1.27\nkubectl wait --for=condition=Ready\
+      \ pod/defaulted --timeout=120s\nkubectl get pod defaulted -o jsonpath='{.spec.containers[0].resources}{\"\
+      \\n\"}'\nkubectl describe quota ns-quota\n"
+  '16.2':
     docs:
-      - title: Pod Priority and Preemption
-        url: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
-      - title: kubectl create priorityclass
-        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_priorityclass/
-    hint: >-
-      PriorityClass is cluster-scoped: `kubectl create priorityclass critical-batch --value=...`.
-      Reference it from the Pod with `spec.priorityClassName`; the admission controller fills in
-      `spec.priority`.
+    - title: Pod Priority and Preemption
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
+    - title: kubectl create priorityclass
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_priorityclass/
+    hint: 'PriorityClass is cluster-scoped: `kubectl create priorityclass critical-batch --value=...`.
+      Reference it from the Pod with `spec.priorityClassName`; the admission controller fills in `spec.priority`.'
     automated: true
-    solution: |
-      kubectl create priorityclass critical-batch --value=1000000 \
-        --preemption-policy=PreemptLowerPriority --description="CKA lab: urgent batch work"
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: urgent
-      spec:
-        priorityClassName: critical-batch
-        containers:
-        - name: nginx
-          image: nginx:1.27
-      EOF
-      kubectl wait --for=condition=Ready pod/urgent --timeout=120s
-      kubectl get pod urgent -o jsonpath='{.spec.priorityClassName} {.spec.priority}{"\n"}'
-  "16.3":
+    solution: "kubectl create priorityclass critical-batch --value=1000000 \\\n  --preemption-policy=PreemptLowerPriority\
+      \ --description=\"CKA lab: urgent batch work\"\nkubectl apply -f - <<'EOF'\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: urgent\nspec:\n  priorityClassName: critical-batch\n  containers:\n  -\
+      \ name: nginx\n    image: nginx:1.27\nEOF\nkubectl wait --for=condition=Ready pod/urgent --timeout=120s\n\
+      kubectl get pod urgent -o jsonpath='{.spec.priorityClassName} {.spec.priority}{\"\\n\"}'\n"
+  '16.3':
     docs:
-      - title: Specifying a Disruption Budget for your application
-        url: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
-      - title: Disruptions
-        url: https://kubernetes.io/docs/concepts/workloads/pods/disruptions/
-    hint: >-
-      `kubectl create pdb web-pdb --selector=app=web --min-available=2`. With 3 healthy Pods the
-      status shows `ALLOWED DISRUPTIONS 1`; a drain will then evict one Pod at a time.
+    - title: Specifying a Disruption Budget for your application
+      url: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+    - title: Disruptions
+      url: https://kubernetes.io/docs/concepts/workloads/pods/disruptions/
+    hint: '`kubectl create pdb web-pdb --selector=app=web --min-available=2`. With 3 healthy Pods the
+      status shows `ALLOWED DISRUPTIONS 1`; a drain will then evict one Pod at a time.'
     automated: true
-    solution: |
-      kubectl create poddisruptionbudget web-pdb --selector=app=web --min-available=2
+    solution: 'kubectl create poddisruptionbudget web-pdb --selector=app=web --min-available=2
+
       sleep 3
+
       kubectl get pdb web-pdb
-  "16.4":
+
+      '
+  '16.4':
     docs:
-      - title: Inter-pod affinity and anti-affinity
-        url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#inter-pod-affinity-and-anti-affinity
-      - title: Pod Topology Spread Constraints
-        url: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
-    hint: >-
-      Put `podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution` in the Pod template with
-      a `labelSelector` matching the Pods' own label and `topologyKey: kubernetes.io/hostname`.
-      With two workers a third replica would stay Pending.
+    - title: Inter-pod affinity and anti-affinity
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#inter-pod-affinity-and-anti-affinity
+    - title: Pod Topology Spread Constraints
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+    hint: 'Put `podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution` in the Pod template with
+      a `labelSelector` matching the Pods'' own label and `topologyKey: kubernetes.io/hostname`. With
+      two workers a third replica would stay Pending.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: spread-web
-      spec:
-        replicas: 2
-        selector:
-          matchLabels: {app: spread-web}
-        template:
-          metadata:
-            labels: {app: spread-web}
-          spec:
-            affinity:
-              podAntiAffinity:
-                requiredDuringSchedulingIgnoredDuringExecution:
-                - labelSelector:
-                    matchLabels: {app: spread-web}
-                  topologyKey: kubernetes.io/hostname
-            containers:
-            - name: nginx
-              image: nginx:1.27
-      EOF
-      kubectl rollout status deployment/spread-web --timeout=180s
-      kubectl get pods -l app=spread-web -o wide
-  "16.5":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: spread-web\n\
+      spec:\n  replicas: 2\n  selector:\n    matchLabels: {app: spread-web}\n  template:\n    metadata:\n\
+      \      labels: {app: spread-web}\n    spec:\n      affinity:\n        podAntiAffinity:\n       \
+      \   requiredDuringSchedulingIgnoredDuringExecution:\n          - labelSelector:\n              matchLabels:\
+      \ {app: spread-web}\n            topologyKey: kubernetes.io/hostname\n      containers:\n      -\
+      \ name: nginx\n        image: nginx:1.27\nEOF\nkubectl rollout status deployment/spread-web --timeout=180s\n\
+      kubectl get pods -l app=spread-web -o wide\n"
+  '16.5':
     docs:
-      - title: HorizontalPodAutoscaler walkthrough
-        url: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/
-      - title: kubectl autoscale
-        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/
-      - title: kubectl top
-        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/
-    hint: >-
-      `kubectl autoscale deployment hpa-app --min=1 --max=5 --cpu=50%`. Utilisation is measured
-      against the container's CPU **request**, so the Deployment must have one. Metrics need about a
-      minute before `TARGETS` stops showing `<unknown>`.
+    - title: HorizontalPodAutoscaler walkthrough
+      url: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/
+    - title: kubectl autoscale
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/
+    - title: kubectl top
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/
+    hint: '`kubectl autoscale deployment hpa-app --min=1 --max=5 --cpu=50%`. Utilisation is measured against
+      the container''s CPU **request**, so the Deployment must have one. Metrics need about a minute before
+      `TARGETS` stops showing `<unknown>`.'
     automated: true
-    solution: |
-      kubectl autoscale deployment hpa-app --min=1 --max=5 --cpu=50%
-      # Wait until the HPA reads real metrics from metrics-server.
-      for i in $(seq 1 40); do
-        cur=$(kubectl get hpa hpa-app -o jsonpath='{.status.currentMetrics[0].resource.current.averageUtilization}')
-        [ -n "$cur" ] && break; sleep 6
-      done
-      kubectl get hpa hpa-app
-      kubectl top pods || true
+    solution: "kubectl autoscale deployment hpa-app --min=1 --max=5 --cpu=50%\n# Wait until the HPA reads\
+      \ real metrics from metrics-server.\nfor i in $(seq 1 40); do\n  cur=$(kubectl get hpa hpa-app -o\
+      \ jsonpath='{.status.currentMetrics[0].resource.current.averageUtilization}')\n  [ -n \"$cur\" ]\
+      \ && break; sleep 6\ndone\nkubectl get hpa hpa-app\nkubectl top pods || true\n"
+  '16.6':
+    docs:
+    - title: Constrain storage and configuration object growth — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/policy/resource-quotas/
+    hint: Use object-count quotas so this task does not require every other exercise to specify compute
+      limits. A WaitForFirstConsumer claim will remain Pending until the consumer is scheduled.
+    solution: "set -e\n\nkubectl -n cka-d16-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ResourceQuota\n\
+      metadata:\n  name: lab06-budget\nspec:\n  hard:\n    count/configmaps: '30'\n    count/secrets:\
+      \ '30'\n    persistentvolumeclaims: '20'\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name:\
+      \ lab06-settings\ndata:\n  MODE: bounded\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name:\
+      \ lab06-key\ntype: Opaque\nstringData:\n  KEY: budget-key\n---\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+      metadata:\n  name: lab06-data\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n\
+      \      storage: 100Mi\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab06-consumer\nspec:\n\
+      \  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - echo \"$MODE\" > /data/mode.txt;\
+      \ sleep 86400\n    env:\n    - name: MODE\n      valueFrom:\n        configMapKeyRef:\n        \
+      \  name: lab06-settings\n          key: MODE\n    volumeMounts:\n    - name: data\n      mountPath:\
+      \ /data\n    - name: key\n      mountPath: /key\n      readOnly: true\n  volumes:\n  - name: data\n\
+      \    persistentVolumeClaim:\n      claimName: lab06-data\n  - name: key\n    secret:\n      secretName:\
+      \ lab06-key\nMANIFEST\nkubectl -n cka-d16-workshop wait --for=condition=Ready pod/lab06-consumer\
+      \ --timeout=180s\nkubectl -n cka-d16-workshop get configmap,persistentvolumeclaim,pod,resourcequota,secret\
+      \ > answers/day16-lab06.txt\n"
+    automated: true
+  '16.7':
+    docs:
+    - title: Separate startup, readiness and liveness — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    hint: All probes live under the container, but startupProbe controls when the other checks begin.
+      The Service resolves a string targetPort against named container ports; verify both definitions.
+    solution: "set -e\n\nkubectl -n cka-d16-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab07-health\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab07-health\n  template:\n    metadata:\n      labels:\n        app: lab07-health\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 50m\n         \
+      \   memory: 32Mi\n          limits:\n            cpu: 250m\n            memory: 128Mi\n        ports:\n\
+      \        - name: http\n          containerPort: 80\n        startupProbe:\n          httpGet:\n\
+      \            path: /\n            port: 80\n          periodSeconds: 2\n          failureThreshold:\
+      \ 30\n        readinessProbe:\n          httpGet:\n            path: /\n            port: 80\n \
+      \         periodSeconds: 2\n        livenessProbe:\n          httpGet:\n            path: /\n  \
+      \          port: 80\n          periodSeconds: 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n\
+      \  name: lab07-health\nspec:\n  selector:\n    app: lab07-health\n  ports:\n  - name: http\n   \
+      \ port: 80\n    targetPort: http\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab07-client\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\n\
+      kubectl -n cka-d16-workshop rollout status deployment/lab07-health --timeout=180s\nkubectl -n cka-d16-workshop\
+      \ wait --for=condition=Ready pod/lab07-client --timeout=180s\nkubectl -n cka-d16-workshop get deployment,pod,service\
+      \ > answers/day16-lab07.txt\n"
+    automated: true
+  '16.8':
+    docs:
+    - title: Place replicas across the worker nodes — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+    hint: Node affinity limits the eligible machines; Pod anti-affinity separates replicas within that
+      set. Keep the selector consistent with the Pod labels and use required rules for both constraints.
+    solution: "set -e\n\nkubectl -n cka-d16-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab08-spread\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab08-spread\n  template:\n    metadata:\n      labels:\n        app: lab08-spread\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n         \
+      \   memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n      affinity:\n\
+      \        nodeAffinity:\n          requiredDuringSchedulingIgnoredDuringExecution:\n            nodeSelectorTerms:\n\
+      \            - matchExpressions:\n              - key: kubernetes.io/hostname\n                operator:\
+      \ In\n                values:\n                - cka-14d-worker\n                - cka-14d-worker2\n\
+      \        podAntiAffinity:\n          requiredDuringSchedulingIgnoredDuringExecution:\n         \
+      \ - labelSelector:\n              matchLabels:\n                app: lab08-spread\n            topologyKey:\
+      \ kubernetes.io/hostname\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab08-spread\n\
+      spec:\n  selector:\n    app: lab08-spread\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\nMANIFEST\nkubectl -n cka-d16-workshop rollout status deployment/lab08-spread --timeout=180s\n\
+      kubectl -n cka-d16-workshop get pods -l app=lab08-spread -o wide > answers/day16-lab08.txt\n"
+    automated: true
+  '16.9':
+    docs:
+    - title: Protect availability during voluntary disruption — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+    hint: A PDB only counts healthy selected Pods. Its selector must match the template labels, and status.disruptionsAllowed
+      may take a few seconds to catch up after the rollout.
+    solution: "set -e\n\nkubectl -n cka-d16-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab09-frontend\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n\
+      \      app: lab09-frontend\n  template:\n    metadata:\n      labels:\n        app: lab09-frontend\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n         \
+      \   memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n        readinessProbe:\n\
+      \          httpGet:\n            path: /\n            port: 80\n          periodSeconds: 2\n---\n\
+      apiVersion: v1\nkind: Service\nmetadata:\n  name: lab09-frontend\nspec:\n  selector:\n    app: lab09-frontend\n\
+      \  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: policy/v1\nkind: PodDisruptionBudget\n\
+      metadata:\n  name: lab09-budget\nspec:\n  minAvailable: 2\n  selector:\n    matchLabels:\n     \
+      \ app: lab09-frontend\nMANIFEST\nkubectl -n cka-d16-workshop rollout status deployment/lab09-frontend\
+      \ --timeout=180s\nkubectl -n cka-d16-workshop get deployment,poddisruptionbudget,service > answers/day16-lab09.txt\n"
+    automated: true
+  '16.10':
+    docs:
+    - title: Run a reproducible batch calculation — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/job/
+    hint: Read COUNT from the mounted file inside the container rather than hard-coding the answer. A
+      Job is complete only after its process exits successfully; use logs job/NAME for the report.
+    solution: "set -e\n\nkubectl -n cka-d16-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab10-input\ndata:\n  COUNT: '7'\n---\napiVersion: batch/v1\nkind: Job\nmetadata:\n\
+      \  name: lab10-report\nspec:\n  backoffLimit: 2\n  completions: 1\n  template:\n    spec:\n    \
+      \  restartPolicy: Never\n      containers:\n      - name: calculate\n        image: busybox:1.36\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        command:\n        - sh\n\
+      \        - -c\n        - n=$(cat /input/COUNT); total=0; i=1; while [ \"$i\" -le \"$n\" ]; do total=$((total+i));\n\
+      \          i=$((i+1)); done; echo total=$total\n        volumeMounts:\n        - name: input\n \
+      \         mountPath: /input\n      volumes:\n      - name: input\n        configMap:\n         \
+      \ name: lab10-input\nMANIFEST\nkubectl -n cka-d16-workshop wait --for=condition=Complete job/lab10-report\
+      \ --timeout=180s\nkubectl -n cka-d16-workshop logs job/lab10-report > answers/day16-lab10.txt\n"
+    automated: true
+  '16.11':
+    docs:
+    - title: Release a configured application — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+    hint: Build the ConfigMap and Secret first, then use valueFrom key references in the Pod template.
+      Match the Service selector to the Deployment and wait for readiness before testing from a client.
+    solution: "set -e\n\nkubectl -n cka-d16-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab11-settings\ndata:\n  MODE: production\n  REGION: local\n---\napiVersion:\
+      \ v1\nkind: Secret\nmetadata:\n  name: lab11-credentials\ntype: Opaque\nstringData:\n  TOKEN: practice-token\n\
+      ---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab11-api\nspec:\n  replicas: 2\n\
+      \  selector:\n    matchLabels:\n      app: lab11-api\n  template:\n    metadata:\n      labels:\n\
+      \        app: lab11-api\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n\
+      \      - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n       \
+      \     cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n           \
+      \ memory: 128Mi\n        env:\n        - name: MODE\n          valueFrom:\n            configMapKeyRef:\n\
+      \              name: lab11-settings\n              key: MODE\n        - name: REGION\n         \
+      \ valueFrom:\n            configMapKeyRef:\n              name: lab11-settings\n              key:\
+      \ REGION\n        - name: TOKEN\n          valueFrom:\n            secretKeyRef:\n             \
+      \ name: lab11-credentials\n              key: TOKEN\n        readinessProbe:\n          httpGet:\n\
+      \            path: /\n            port: 80\n          initialDelaySeconds: 1\n          periodSeconds:\
+      \ 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab11-api\nspec:\n  selector:\n    app:\
+      \ lab11-api\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: lab11-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d16-workshop rollout status deployment/lab11-api\
+      \ --timeout=180s\nkubectl -n cka-d16-workshop wait --for=condition=Ready pod/lab11-client --timeout=180s\n\
+      kubectl -n cka-d16-workshop exec deploy/lab11-api -- printenv MODE REGION > answers/day16-lab11.txt\n\
+      kubectl -n cka-d16-workshop get deploy lab11-api >> answers/day16-lab11.txt\n"
+    automated: true
+  '16.12':
+    docs:
+    - title: Prepare and gracefully stop a web process — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/
+    hint: Hooks are defined on the container; terminationGracePeriodSeconds belongs to the Pod spec. Use
+      the file produced by postStart as the readiness endpoint and leave enough grace for preStop.
+    solution: "set -e\n\nkubectl -n cka-d16-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab12-lifecycle\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab12-lifecycle\n  template:\n    metadata:\n      labels:\n        app: lab12-lifecycle\n\
+      \    spec:\n      terminationGracePeriodSeconds: 15\n      containers:\n      - name: web\n    \
+      \    image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n        \
+      \    memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n       \
+      \ lifecycle:\n          postStart:\n            exec:\n              command:\n              - sh\n\
+      \              - -c\n              - printf hook-ready > /usr/share/nginx/html/health.txt\n    \
+      \      preStop:\n            exec:\n              command:\n              - sh\n              -\
+      \ -c\n              - sleep 3\n        readinessProbe:\n          httpGet:\n            path: /health.txt\n\
+      \            port: 80\n          periodSeconds: 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n\
+      \  name: lab12-lifecycle\nspec:\n  selector:\n    app: lab12-lifecycle\n  ports:\n  - name: http\n\
+      \    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab12-client\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\n\
+      kubectl -n cka-d16-workshop rollout status deployment/lab12-lifecycle --timeout=180s\nkubectl -n\
+      \ cka-d16-workshop wait --for=condition=Ready pod/lab12-client --timeout=180s\nkubectl -n cka-d16-workshop\
+      \ get deployment,pod,service > answers/day16-lab12.txt\n"
+    automated: true

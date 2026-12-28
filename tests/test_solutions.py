@@ -23,7 +23,8 @@ PRELUDE = '''set -eo pipefail
 export KUBECONFIG="$(python3 /workspace/lib/safety.py {day})"
 trap 'rm -f -- "$KUBECONFIG"' EXIT
 export CKA_NS=cka-d{day:02d}
-cd /workspace
+python3 /workspace/lib/session_files.py prepare {day} >/dev/null
+cd /workspace/answers/day{day:02d}
 '''
 
 
@@ -48,14 +49,14 @@ def test_reference_solutions_pass_grader(day):
     automated = {k: v for k, v in hints.items() if v['automated']}
     if not automated:
         pytest.skip(f'day {day:02d} has no automated solutions')
-    existing = subprocess.run(['docker', 'exec', CONSOLE, 'sh', '-c', f'ls /workspace/answers/day{day:02d}-* 2>/dev/null'],
+    existing = subprocess.run(['docker', 'exec', CONSOLE, 'sh', '-c', f'ls /workspace/answers/day{day:02d}/answers/* 2>/dev/null'],
                               capture_output=True, text=True).stdout.split()
     if existing:
         pytest.skip(f'refusing to overwrite your answer files: {existing}')
     setup = run_action('setup', day)
     assert setup['code'] == 0, setup['output'][-2000:]
     try:
-        for exercise, item in sorted(automated.items()):
+        for exercise, item in sorted(automated.items(), key=lambda entry:int(entry[0].split('.')[1])):
             raw = load_raw_wait(day, exercise)
             result = run_solution(day, exercise, item['solution'], raw)
             assert result.returncode == 0, f'{exercise} solution failed:\n{result.stdout[-2000:]}\n{result.stderr[-2000:]}'
@@ -65,7 +66,6 @@ def test_reference_solutions_pass_grader(day):
         assert not failed, f'not PASS after solution: {failed}\n{verify["output"][-3000:]}'
     finally:
         cleanup = run_action('cleanup', day)
-        subprocess.run(['docker', 'exec', CONSOLE, 'sh', '-c', f'rm -rf /workspace/answers/day{day:02d}-*'], check=False)
         assert cleanup['code'] == 0, cleanup['output'][-2000:]
 
 

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 import app as console
+from curriculum import exercise_count
 
 ORIGIN = {'Origin': 'http://127.0.0.1:8765'}
 # TestClient websockets ignore base_url and send Host: testserver.
@@ -52,17 +53,39 @@ def test_rejects_foreign_host_header():
 
 
 @pytest.mark.parametrize('day', range(1, 21))
-def test_every_day_serves_five_exercises(client, day):
+def test_every_day_serves_all_its_exercises(client, day):
     r = client.get(f'/api/day/{day}')
     assert r.status_code == 200
     body = r.json()
     assert body['namespace'] == f'cka-d{day:02d}'
-    assert body['markdown'].count('## Exercise ') == 5
+    assert body['markdown'].count('## Exercise ') == exercise_count(day)
+
+
+def test_curriculum_endpoint_reports_appended_exercises(client):
+    body=client.get('/api/curriculum').json()
+    assert body['totalExercises']==253
+    assert len(body['days'])==20
+    counts={item['day']:item['exerciseCount'] for item in body['days']}
+    assert {d:counts[d] for d in (3,4,5,8,20)}=={3:14,4:13,5:19,8:13,20:14}
 
 
 @pytest.mark.parametrize('day', [0, 21, 99])
 def test_day_out_of_range(client, day):
     assert client.get(f'/api/day/{day}').status_code == 400
+
+
+@pytest.mark.parametrize('workshop,expected', [(False,'cka-d04'),(True,'cka-d04-workshop')])
+def test_resources_stay_in_the_selected_days_workspace(client,monkeypatch,workshop,expected):
+    calls=[]
+    def fake_objects(*args):
+        calls.append(args)
+        return []
+    monkeypatch.setattr(console,'objects',fake_objects)
+    response=client.get(f'/api/resources/4?workshop={str(workshop).lower()}')
+    assert response.status_code==200
+    assert response.json()['connected'] is True
+    assert all(args[:2]==('-n',expected) for args in calls if args[-1]!='nodes')
+    assert len(calls)==5
 
 
 @pytest.mark.parametrize('headers', [{}, {'Origin': 'http://evil.example'}, {'Origin': 'http://localhost:8765'}])
@@ -82,7 +105,7 @@ def test_action_allow_list(client, payload):
 
 def test_lab_actions_refused_without_verified_cluster(client, monkeypatch):
     monkeypatch.setattr(console, 'expected_context', lambda: False)
-    for action in ('setup', 'verify', 'cleanup'):
+    for action in ('setup', 'verify', 'cleanup', 'switch-day'):
         r = client.post('/api/action', json={'action': action, 'day': 3}, headers=ORIGIN)
         assert r.status_code == 412, action
     assert not console._busy.locked()
@@ -128,6 +151,11 @@ def test_action_scripts_exist_for_every_day(action):
         assert console.ROOT.joinpath(args[1]).is_file()
 
 
+def test_day_switch_uses_the_guarded_lifecycle_helper():
+    args=console.command_for(console.Action(action='switch-day',day=12))
+    assert args==[console.sys.executable,str(console.ROOT/'lib/day_session.py'),'12']
+
+
 def test_terminal_requires_container_runtime(monkeypatch):
     monkeypatch.delenv('CKA_CONTAINER', raising=False)
     with pytest.raises(RuntimeError):
@@ -136,6 +164,7 @@ def test_terminal_requires_container_runtime(monkeypatch):
 
 def test_terminal_container_is_isolated(monkeypatch):
     monkeypatch.setenv('CKA_CONTAINER', '1')
+    monkeypatch.setattr(console,'terminal_workspace_mount',lambda day:f'type=bind,src=/var/lib/docker/volumes/cka-kit-answers/_data/day{day:02d},dst=/workspace')
     args = console.terminal_command(4, '/lab/cka-session-x', 'cka-terminal-abc')
     joined = ' '.join(args)
     assert '--cap-drop=ALL' in args
@@ -144,7 +173,19 @@ def test_terminal_container_is_isolated(monkeypatch):
     assert 'cka-kit-config:/lab:ro' in args
     assert 'KUBECONFIG=/lab/cka-session-x' in args
     assert 'CKA_NS=cka-d04' in args
+    assert 'cka-kit.day=04' in args
+    assert 'type=bind,src=/var/lib/docker/volumes/cka-kit-answers/_data/day04,dst=/workspace' in args
+    assert '/opt/cka-terminal.bashrc' in args
     assert 'cka-kit.terminal=1' in args, 'label lets the console reap orphaned shells on restart'
+
+
+@pytest.mark.parametrize('mount',['/','/tmp','/var/lib/docker/volumes/other/_data','/var/lib/docker/volumes/cka-kit-answers/_data/../_data'])
+def test_terminal_workspace_refuses_arbitrary_host_paths(monkeypatch,mount):
+    import json
+    monkeypatch.setattr(console,'cli',lambda args:{'ok':True,'stdout':json.dumps([
+        {'Name':'cka-kit-answers','Driver':'local','Mountpoint':mount}])})
+    with pytest.raises(RuntimeError,match='unexpected'):
+        console.terminal_workspace_mount(1)
 
 
 def test_terminal_websocket_rejects_foreign_origin(client):

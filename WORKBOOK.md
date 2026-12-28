@@ -1,22 +1,30 @@
 # CKA 14-Day Hands-on Workbook + Topic Labs
 
-This workbook contains **70 original practice exercises**, 5 per day. All object names and specs are intentionally precise. Attempt each task without a solution, then run `verify.sh` for feedback. These are **practice exercises, not official CKA exam questions**.
+This workbook contains **253 practice exercises** across 20 days, with the number of exercises shown for each day. All object names and specs are intentionally precise. Attempt each task without a solution, then run `verify.sh` for feedback. These are **practice exercises, not official CKA exam questions**.
+
+[Curriculum coverage](CURRICULUM.md) maps every published competency. All 240 original exercises are retained; additional lessons follow exercise 12 on their respective days. Complete the kind lessons and the [required VM track](admin/vm/README.md); Day 05 exercises 13–19 run over SSH on separate VMs and are MANUAL in the web grader.
 
 ## Usage
 
 ```bash
-bash cluster/create-kind.sh         # once (Docker, kind, kubectl, curl required)
-bash days/day01/setup.sh          # resets only namespace cka-d01
-cat days/day01/TASKS.md          # read your tasks
-bash days/day01/verify.sh         # automated checks; some need manual evidence
-bash days/day01/cleanup.sh        # optional: clears ONLY the day's namespace
+KIT_ROOT="$PWD"
+bash "$KIT_ROOT/cluster/create-kind.sh"   # once; needs Docker, kind, kubectl, curl
+bash "$KIT_ROOT/days/day01/setup.sh"
+cd "$KIT_ROOT/answers/day01"             # CLI: use this day's disposable workspace
+cat "$KIT_ROOT/days/day01/TASKS.md"
+# Solve here; write evidence into answers/ relative to this workspace.
+bash "$KIT_ROOT/days/day01/verify.sh"
+cd "$KIT_ROOT"
+bash "$KIT_ROOT/days/day01/cleanup.sh"    # discards the entire day workspace
 ```
 
 For **Day 5/6/8/11/12/14 node administration**, review `admin/VM-TRACK.md` and `admin/host-fault.sh`. Host failures require a **disposable kind cluster or separate VMs**; do not do them on a shared cluster. `setup.sh` itself does not break a host.
 
 ## Timing
 
-Use the minutes per exercise as a soft time limit. Days 10/12/14: 2-hour, 100-point practice mocks. Keep at least 10 minutes for final verification.
+Only one day runs at a time. Starting another day ends existing days and discards their workloads and answer files. Switching days in the console performs this cleanup before opening the selected day; if cleanup fails, the transition stops.
+
+Use the minutes per exercise as a soft time limit. Days 10/12/14: exercises 1–5 form the original 2-hour, 100-point mock; exercises 6–12 are additional practice outside that score and timebox. Kind workshops take about 20 minutes each; VM lessons take 45–90 minutes. Split a day into multiple sessions if needed.
 
 ---
 # Day 01 — kubectl Core Objects
@@ -95,9 +103,149 @@ bash days/day01/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 01.6 — Release a configured application (20 min)
+
+**Workspace:** `cka-d01-workshop`. Use `kubectl -n cka-d01-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A small API needs its runtime settings and credentials supplied independently of its image.
+
+1. Create ConfigMap `lab06-settings` with `MODE=production` and `REGION=local`, and Secret `lab06-credentials` with `TOKEN=practice-token`.
+2. Create Deployment `lab06-api` with 2 replicas of `nginx:1.27`. Inject `MODE` and `REGION` from the ConfigMap and `TOKEN` from the Secret using key references.
+3. Set HTTP readiness on `/` port 80. Expose the Deployment with a ClusterIP Service of the same name, port 80 to 80.
+4. Create busybox Pod `lab06-client`, prove the Service answers HTTP, and inspect the injected variables in an API Pod.
+
+**Pass when:** Both API replicas are Ready, their configuration uses the required references, and the Service is reachable from the client. Save the final inspection report to `answers/day01-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d01-workshop get pods,deploy,svc,job,pvc
+cat answers/day01-lab06.txt
+```
+
+## Exercise 01.7 — Build content before serving traffic (20 min)
+
+**Workspace:** `cka-d01-workshop`. Use `kubectl -n cka-d01-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The web container must start only after its content has been assembled.
+
+1. Create ConfigMap `lab07-source` with key `index.html` containing `workshop-ready`.
+2. Create Pod `lab07-site` with an init container `prepare` (busybox:1.36) that copies the source into a shared emptyDir named `content`.
+3. Run container `web` (nginx:1.27), mounting the shared directory at `/usr/share/nginx/html`. Mount the ConfigMap into the init container at `/source`.
+4. Label the Pod `app=lab07-site`, expose it through Service `lab07-site`, and use client Pod `lab07-client` to fetch the prepared page.
+
+**Pass when:** The init container succeeds, nginx is Ready, and the client receives exactly `workshop-ready`. Save the final inspection report to `answers/day01-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d01-workshop get pods,deploy,svc,job,pvc
+cat answers/day01-lab07.txt
+```
+
+## Exercise 01.8 — Run a reproducible batch calculation (20 min)
+
+**Workspace:** `cka-d01-workshop`. Use `kubectl -n cka-d01-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An operations report must be computed from configuration and finish successfully.
+
+1. Create ConfigMap `lab08-input` with `COUNT=7` and mount it at `/input` in Job `lab08-report`.
+2. Use busybox:1.36 to calculate the sum 1 through COUNT and print exactly `total=28` to the Job log.
+3. Set `backoffLimit: 2`, `completions: 1` and Pod `restartPolicy: Never`. The process must terminate after calculation.
+4. Wait for completion, inspect the Job and copy its log into `answers/day01-lab08.txt`.
+
+**Pass when:** The Job is Complete, uses the mounted configuration, and its real log contains `total=28`. Save the final inspection report to `answers/day01-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d01-workshop get pods,deploy,svc,job,pvc
+cat answers/day01-lab08.txt
+```
+
+## Exercise 01.9 — Schedule and test a maintenance job (20 min)
+
+**Workspace:** `cka-d01-workshop`. Use `kubectl -n cka-d01-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Prepare a periodic maintenance task and prove it can run without waiting for the next schedule.
+
+1. Create ConfigMap `lab09-config` with `MESSAGE=maintenance-ok`.
+2. Create CronJob `lab09-maintenance`, schedule `*/15 * * * *`, `concurrencyPolicy: Forbid`, `suspend: true`, successful history 2, failed history 1.
+3. Its busybox container must read MESSAGE through a ConfigMap key reference, print it and exit; use restartPolicy Never.
+4. Create one-off Job `lab09-once` from that CronJob, wait until it is Complete, and save its logs in the evidence file. Leave the CronJob suspended so practice does not accumulate background Jobs.
+
+**Pass when:** The suspended CronJob has the required scheduling settings and the one-off Job completes with `maintenance-ok` in its log. Save the final inspection report to `answers/day01-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d01-workshop get pods,deploy,svc,job,pvc
+cat answers/day01-lab09.txt
+```
+
+## Exercise 01.10 — Collect application logs through a sidecar (20 min)
+
+**Workspace:** `cka-d01-workshop`. Use `kubectl -n cka-d01-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An app writes only to a file. Make its output available through standard container logging.
+
+1. Create Pod `lab10-logs` with shared emptyDir `logs`.
+2. Container `writer` (busybox:1.36) must append `order-accepted` to `/logs/app.log` every 2 seconds.
+3. Container `collector` (busybox:1.36) must stream that file with tail to its own standard output. Mount the same volume at `/logs` in both containers.
+4. Keep both containers running, select the collector explicitly when reading logs, and save at least one collected line to the evidence file.
+
+**Pass when:** Both containers are Ready, share their volume, and the collector actually logs `order-accepted`. Save the final inspection report to `answers/day01-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d01-workshop get pods,deploy,svc,job,pvc
+cat answers/day01-lab10.txt
+```
+
+## Exercise 01.11 — Assemble a read-only projected configuration (20 min)
+
+**Workspace:** `cka-d01-workshop`. Use `kubectl -n cka-d01-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A diagnostic agent needs configuration, a credential and its own identity in one directory.
+
+1. Create ConfigMap `lab11-config` with `APP_ENV=stage` and Secret `lab11-secret` with `API_KEY=practice-key`.
+2. Create busybox Pod `lab11-agent`, labelled `app=lab11-agent`, with projected volume `settings` mounted read-only at `/settings`.
+3. Project the ConfigMap key as `environment`, Secret key as `api-key`, and Downward API metadata.name as `pod-name`.
+4. Verify all three files inside the container and save the environment and Pod name to the report; do not write the credential to the report.
+
+**Pass when:** The agent is Ready, all three projected files contain the correct values, and its mount is read-only. Save the final inspection report to `answers/day01-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d01-workshop get pods,deploy,svc,job,pvc
+cat answers/day01-lab11.txt
+```
+
+## Exercise 01.12 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d01-workshop`. Use `kubectl -n cka-d01-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab12-reader`, Role `lab12-read` and RoleBinding `lab12-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab12-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day01-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d01-workshop get pods,deploy,svc,job,pvc
+cat answers/day01-lab12.txt
+```
 
 ---
-
 # Day 02 — Workloads & Scheduling
 
 **Initialize:** From the kit root, `bash days/day02/setup.sh`. **Score:** `bash days/day02/verify.sh`.
@@ -174,9 +322,149 @@ bash days/day02/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 02.6 — Recover a failed rollout without losing service (20 min)
+
+**Workspace:** `cka-d02-workshop`. Use `kubectl -n cka-d02-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A release contains an invalid image. Restore a healthy version and configure a safe update strategy.
+
+1. Diagnose seeded Deployment `lab06-release` and Service `lab06-release`. Its image tag is invalid and its readiness port is wrong.
+2. Run 3 replicas of nginx:1.27 with readiness HTTP `/` on port 80.
+3. Use RollingUpdate with `maxSurge: 1`, `maxUnavailable: 0`, `revisionHistoryLimit: 3` and `minReadySeconds: 2`.
+4. Confirm rollout completion and ready Service endpoints. Test HTTP from `lab06-client` and record the final Deployment state.
+
+**Pass when:** All 3 updated replicas are Ready, both rollout controls are set, and the client reaches the release Service. Save the final inspection report to `answers/day02-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d02-workshop get pods,deploy,svc,job,pvc
+cat answers/day02-lab06.txt
+```
+
+## Exercise 02.7 — Place replicas across the worker nodes (20 min)
+
+**Workspace:** `cka-d02-workshop`. Use `kubectl -n cka-d02-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A replicated service must avoid the control plane and survive a single worker outage.
+
+1. Create Deployment `lab07-spread` with 2 nginx:1.27 replicas.
+2. Use required node affinity allowing hostnames `cka-14d-worker` and `cka-14d-worker2`.
+3. Use required Pod anti-affinity on `app=lab07-spread` and topologyKey `kubernetes.io/hostname` so the replicas use different workers.
+4. Expose Service `lab07-spread`, check that both replicas are Ready on different nodes, and save `get pods -o wide` output.
+
+**Pass when:** The two current replicas run on different allowed workers and the evidence records their node placement. Save the final inspection report to `answers/day02-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d02-workshop get pods,deploy,svc,job,pvc
+cat answers/day02-lab07.txt
+```
+
+## Exercise 02.8 — Cut traffic over to a green release (20 min)
+
+**Workspace:** `cka-d02-workshop`. Use `kubectl -n cka-d02-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Run blue and green versions together, validate green, then direct production traffic only to green.
+
+1. Create Deployments `lab08-blue` and `lab08-green`, 1 nginx:1.27 replica each, labelled by their app names.
+2. Give each a ConfigMap-backed index.html: `lab08-blue-content` serves `release=blue`; `lab08-green-content` serves `release=green`.
+3. Create Service `lab08-live` on port 80, targeting only the green Deployment. Keep the blue Deployment healthy for rollback.
+4. Create busybox client `lab08-client`, retrieve the page through `lab08-live`, and record its `release=green` response.
+
+**Pass when:** Both releases remain Ready, the live selector points to green, and its HTTP response is `release=green`. Save the final inspection report to `answers/day02-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d02-workshop get pods,deploy,svc,job,pvc
+cat answers/day02-lab08.txt
+```
+
+## Exercise 02.9 — Separate startup, readiness and liveness (20 min)
+
+**Workspace:** `cka-d02-workshop`. Use `kubectl -n cka-d02-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A web service needs three independent health gates and predictable resource use.
+
+1. Create Deployment `lab09-health`, 2 nginx:1.27 replicas.
+2. Set startupProbe, readinessProbe and livenessProbe to HTTP `/` on port 80. Set startup failureThreshold 30 and periodSeconds 2.
+3. Set CPU request 50m, memory request 32Mi, CPU limit 250m, memory limit 128Mi. Use a named container port `http` at 80.
+4. Expose Service `lab09-health` using targetPort `http`; create client `lab09-client` and verify HTTP through the named-port Service.
+
+**Pass when:** Both replicas are Ready, all three probes and resources are configured, and the named-port Service returns HTTP successfully. Save the final inspection report to `answers/day02-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d02-workshop get pods,deploy,svc,job,pvc
+cat answers/day02-lab09.txt
+```
+
+## Exercise 02.10 — Protect availability during voluntary disruption (20 min)
+
+**Workspace:** `cka-d02-workshop`. Use `kubectl -n cka-d02-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A frontend needs one safe disruption at a time while three replicas serve requests.
+
+1. Create Deployment `lab10-frontend`, 3 nginx:1.27 replicas, with HTTP readiness `/` port 80.
+2. Expose Service `lab10-frontend` and create PodDisruptionBudget `lab10-budget` selecting only that Deployment.
+3. Set minAvailable to 2. Wait until the PDB observes all 3 healthy replicas and allows exactly one disruption.
+4. Inspect the PDB status and Deployment availability, then save both in a report. Do not drain shared nodes for this exercise.
+
+**Pass when:** All 3 replicas are Ready, the PDB protects at least 2, and it reports one permitted disruption. Save the final inspection report to `answers/day02-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d02-workshop get pods,deploy,svc,job,pvc
+cat answers/day02-lab10.txt
+```
+
+## Exercise 02.11 — Prepare and gracefully stop a web process (20 min)
+
+**Workspace:** `cka-d02-workshop`. Use `kubectl -n cka-d02-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A web container needs lifecycle hooks, a health gate and time to finish during termination.
+
+1. Create Deployment `lab11-lifecycle`, 2 nginx:1.27 replicas.
+2. Set postStart exec to write `hook-ready` into `/usr/share/nginx/html/health.txt`, and preStop exec to sleep 3 seconds.
+3. Set terminationGracePeriodSeconds 15 and HTTP readiness `/health.txt` on port 80.
+4. Expose Service `lab11-lifecycle`, create busybox client `lab11-client` and verify `/health.txt` returns `hook-ready`.
+
+**Pass when:** Both replicas pass the file-based readiness gate, the lifecycle hooks and grace period match, and the Service serves `hook-ready`. Save the final inspection report to `answers/day02-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d02-workshop get pods,deploy,svc,job,pvc
+cat answers/day02-lab11.txt
+```
+
+## Exercise 02.12 — Release a configured application (20 min)
+
+**Workspace:** `cka-d02-workshop`. Use `kubectl -n cka-d02-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A small API needs its runtime settings and credentials supplied independently of its image.
+
+1. Create ConfigMap `lab12-settings` with `MODE=production` and `REGION=local`, and Secret `lab12-credentials` with `TOKEN=practice-token`.
+2. Create Deployment `lab12-api` with 2 replicas of `nginx:1.27`. Inject `MODE` and `REGION` from the ConfigMap and `TOKEN` from the Secret using key references.
+3. Set HTTP readiness on `/` port 80. Expose the Deployment with a ClusterIP Service of the same name, port 80 to 80.
+4. Create busybox Pod `lab12-client`, prove the Service answers HTTP, and inspect the injected variables in an API Pod.
+
+**Pass when:** Both API replicas are Ready, their configuration uses the required references, and the Service is reachable from the client. Save the final inspection report to `answers/day02-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d02-workshop get pods,deploy,svc,job,pvc
+cat answers/day02-lab12.txt
+```
 
 ---
-
 # Day 03 — Services, DNS & NetworkPolicies
 
 **Initialize:** From the kit root, `bash days/day03/setup.sh`. **Score:** `bash days/day03/verify.sh`.
@@ -231,16 +519,18 @@ kubectl -n cka-d03 exec dns-client -- nslookup database.cka-d03.svc.cluster.loca
 kubectl -n cka-d03 get networkpolicy database-ingress -o yaml
 ```
 
-## Exercise 03.5 — Ingress and Gateway API [OPTIONAL] (20 min)
+## Exercise 03.5 — Ingress and Gateway API (25 min)
 
-**Your mission:** With an installed Ingress controller, create Ingress `api-ingress` routing host `cka.local` and path `/` to `api-svc` port 8080. With Gateway API CRDs **and** controller, create `api-route` HTTPRoute targeting `api-svc`, and attach it to a compatible Gateway.
+**Your mission:** Setup installs Traefik with IngressClass and GatewayClass `cka-traefik`. Create Ingress `api-ingress` routing host `cka.local`, path `/` (Prefix), to `api-svc` port 8080. Create Gateway `api-gateway` with HTTP listener `http` on port 8000, hostname `gateway.cka.local`. Attach HTTPRoute `api-route` to that listener, routing host `gateway.cka.local` and path `/` to `api-svc` port 8080. Use the Service from exercise 03.1, or create it if needed.
 
-**Pass when:** Verify actual HTTP routing through the controllers, not just object creation.
+**Pass when:** Gateway is Programmed, HTTPRoute is Accepted with ResolvedRefs at its current generation, and `dns-client` receives nginx HTTP responses for both Host headers through `http://cka-traefik.cka-network-system.svc.cluster.local`. This is required and auto-graded.
 
 **Check yourself:**
 
 ```bash
-kubectl -n cka-d03 get ingress,httproute 2>/dev/null || true
+kubectl -n cka-d03 get ingress,gateway,httproute
+kubectl -n cka-d03 exec dns-client -- wget -qO- --header='Host: cka.local' http://cka-traefik.cka-network-system.svc.cluster.local
+kubectl -n cka-d03 exec dns-client -- wget -qO- --header='Host: gateway.cka.local' http://cka-traefik.cka-network-system.svc.cluster.local
 ```
 
 ## End of day
@@ -253,9 +543,189 @@ bash days/day03/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 03.6 — Repair a two-layer Service routing failure (20 min)
+
+**Workspace:** `cka-d03-workshop`. Use `kubectl -n cka-d03-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A healthy-looking Service has no useful backend because both its selector and named target port are wrong.
+
+1. Inspect seeded Deployment `lab06-web` and Service `lab06-web`. Keep the Deployment name, image nginx:1.27 and its 2 replicas.
+2. Label template Pods `app=lab06-web`. Give the web container a named port `http` on 80.
+3. Repair the Service selector and use targetPort `http` with Service port 8080 named `http`.
+4. Create busybox Pod `lab06-client`, verify `http://lab06-web:8080`, then report the Service and ready EndpointSlices.
+
+**Pass when:** The named-port Service selects the correct Ready replicas and returns HTTP successfully on port 8080. Save the final inspection report to `answers/day03-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d03-workshop get pods,deploy,svc,job,pvc
+cat answers/day03-lab06.txt
+```
+
+## Exercise 03.7 — Cut traffic over to a green release (20 min)
+
+**Workspace:** `cka-d03-workshop`. Use `kubectl -n cka-d03-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Run blue and green versions together, validate green, then direct production traffic only to green.
+
+1. Create Deployments `lab07-blue` and `lab07-green`, 1 nginx:1.27 replica each, labelled by their app names.
+2. Give each a ConfigMap-backed index.html: `lab07-blue-content` serves `release=blue`; `lab07-green-content` serves `release=green`.
+3. Create Service `lab07-live` on port 80, targeting only the green Deployment. Keep the blue Deployment healthy for rollback.
+4. Create busybox client `lab07-client`, retrieve the page through `lab07-live`, and record its `release=green` response.
+
+**Pass when:** Both releases remain Ready, the live selector points to green, and its HTTP response is `release=green`. Save the final inspection report to `answers/day03-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d03-workshop get pods,deploy,svc,job,pvc
+cat answers/day03-lab07.txt
+```
+
+## Exercise 03.8 — Restrict backend traffic to approved clients (20 min)
+
+**Workspace:** `cka-d03-workshop`. Use `kubectl -n cka-d03-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An internal backend must answer approved clients while rejecting unrelated Pods.
+
+1. Create Deployment `lab08-backend`, 2 nginx:1.27 replicas, and Service `lab08-backend` on port 80.
+2. Create busybox Pods `lab08-trusted` and `lab08-outsider`. Label only the trusted one `access=lab08-approved`.
+3. Create NetworkPolicy `lab08-backend-ingress` selecting only `app=lab08-backend`. Permit ingress TCP/80 from Pods with `access=lab08-approved` in this namespace.
+4. Verify that trusted HTTP succeeds and outsider HTTP times out; save both outcomes. Leave other exercises unaffected.
+
+**Pass when:** Both backend replicas are Ready, trusted HTTP works, and the healthy outsider cannot reach the existing Service. Save the final inspection report to `answers/day03-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d03-workshop get pods,deploy,svc,job,pvc
+cat answers/day03-lab08.txt
+```
+
+## Exercise 03.9 — Allow DNS and one application egress destination (20 min)
+
+**Workspace:** `cka-d03-workshop`. Use `kubectl -n cka-d03-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An application client may resolve cluster names and contact its API, but must not contact an unrelated web service.
+
+1. Create Deployments and port-80 Services `lab09-api` and `lab09-decoy`, one nginx replica each.
+2. Create busybox Pod `lab09-client` labelled `role=lab09-restricted`.
+3. Create egress-only NetworkPolicy `lab09-egress` selecting that client. Permit UDP/TCP 53 to Pods labelled `k8s-app=kube-dns` in namespace `kube-system`, plus TCP/80 to `app=lab09-api` Pods in this namespace.
+4. Prove the client resolves the API, can fetch its page, and cannot fetch the decoy. Save allowed/blocked outcomes.
+
+**Pass when:** The selected client reaches the API through DNS while HTTP to the healthy decoy is denied. Save the final inspection report to `answers/day03-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d03-workshop get pods,deploy,svc,job,pvc
+cat answers/day03-lab09.txt
+```
+
+## Exercise 03.10 — Give a stateful workload stable identity (20 min)
+
+**Workspace:** `cka-d03-workshop`. Use `kubectl -n cka-d03-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Build a two-member web archive with one persistent claim per ordinal.
+
+1. Create headless Service `lab10-headless` with port 80, selecting `app=lab10-archive`.
+2. Create StatefulSet `lab10-archive`, 2 nginx:1.27 replicas, serviceName `lab10-headless`.
+3. Use volumeClaimTemplate `data`, ReadWriteOnce, 100Mi; mount it at `/usr/share/nginx/html`. In an init container named `seed`, write the Pod hostname into index.html.
+4. Create busybox client `lab10-client`, request `lab10-archive-0.lab10-headless` and `lab10-archive-1.lab10-headless`, and save both responses to prove stable per-Pod routing.
+
+**Pass when:** Both members are Ready with their own claims and each ordinal DNS endpoint returns its own identity. Save the final inspection report to `answers/day03-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d03-workshop get pods,deploy,svc,job,pvc
+cat answers/day03-lab10.txt
+```
+
+## Exercise 03.11 — Build content before serving traffic (20 min)
+
+**Workspace:** `cka-d03-workshop`. Use `kubectl -n cka-d03-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The web container must start only after its content has been assembled.
+
+1. Create ConfigMap `lab11-source` with key `index.html` containing `workshop-ready`.
+2. Create Pod `lab11-site` with an init container `prepare` (busybox:1.36) that copies the source into a shared emptyDir named `content`.
+3. Run container `web` (nginx:1.27), mounting the shared directory at `/usr/share/nginx/html`. Mount the ConfigMap into the init container at `/source`.
+4. Label the Pod `app=lab11-site`, expose it through Service `lab11-site`, and use client Pod `lab11-client` to fetch the prepared page.
+
+**Pass when:** The init container succeeds, nginx is Ready, and the client receives exactly `workshop-ready`. Save the final inspection report to `answers/day03-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d03-workshop get pods,deploy,svc,job,pvc
+cat answers/day03-lab11.txt
+```
+
+## Exercise 03.12 — Release a configured application (20 min)
+
+**Workspace:** `cka-d03-workshop`. Use `kubectl -n cka-d03-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A small API needs its runtime settings and credentials supplied independently of its image.
+
+1. Create ConfigMap `lab12-settings` with `MODE=production` and `REGION=local`, and Secret `lab12-credentials` with `TOKEN=practice-token`.
+2. Create Deployment `lab12-api` with 2 replicas of `nginx:1.27`. Inject `MODE` and `REGION` from the ConfigMap and `TOKEN` from the Secret using key references.
+3. Set HTTP readiness on `/` port 80. Expose the Deployment with a ClusterIP Service of the same name, port 80 to 80.
+4. Create busybox Pod `lab12-client`, prove the Service answers HTTP, and inspect the injected variables in an API Pod.
+
+**Pass when:** Both API replicas are Ready, their configuration uses the required references, and the Service is reachable from the client. Save the final inspection report to `answers/day03-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d03-workshop get pods,deploy,svc,job,pvc
+cat answers/day03-lab12.txt
+```
+
+## Exercise 03.13 — Serve traffic through a real LoadBalancer (20 min)
+
+**Workspace:** `cka-d03-workshop`. Use `kubectl -n cka-d03-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** MetalLB is installed by setup. Expose an application through an assigned external address, then test that address from a Pod.
+
+1. Create Deployment `lb-web` (2 nginx:1.27 replicas) and Service `lb-web`, type LoadBalancer, port 80 to 80.
+2. Create busybox Pod `lb-client`. Wait for status.loadBalancer.ingress to contain an IP.
+3. Use that assigned IP, rather than clusterIP or port-forward, to fetch HTTP. Inspect the ready EndpointSlices.
+4. Save the Service status and the successful HTTP response in the inspection report.
+
+**Pass when:** The LoadBalancer has an assigned IP and HTTP through that IP succeeds. Save the final inspection report to `answers/day03-lab13.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d03-workshop get pods,deploy,svc,job,pvc
+cat answers/day03-lab13.txt
+```
+
+## Exercise 03.14 — Repair a rejected Gateway HTTPRoute (20 min)
+
+**Workspace:** `cka-d03-workshop`. Use `kubectl -n cka-d03-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A seeded HTTPRoute refers to a nonexistent backend port. Diagnose status.parents conditions before repairing it.
+
+1. Inspect `route-gateway` and HTTPRoute `broken-route`, including Accepted and ResolvedRefs.
+2. Keep hostname `repair.cka.local`, Gateway listener port 8000, and prefix `/`. Correct the backend to Service `route-web` port 80.
+3. Create client `route-client`. Verify HTTP with Host repair.cka.local through cka-traefik.cka-network-system.svc.cluster.local port 80.
+4. Wait for the Gateway to be Programmed and the route Accepted with ResolvedRefs, then save the route status.
+
+**Pass when:** The Gateway and route report current successful conditions, and host-based traffic reaches nginx. Save the final inspection report to `answers/day03-lab14.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d03-workshop get pods,deploy,svc,job,pvc
+cat answers/day03-lab14.txt
+```
 
 ---
-
 # Day 04 — Persistent Volumes and Claims
 
 **Initialize:** From the kit root, `bash days/day04/setup.sh`. **Score:** `bash days/day04/verify.sh`.
@@ -288,7 +758,7 @@ kubectl -n cka-d04 exec data-writer -- cat /data/proof.txt
 
 ## Exercise 04.3 — Dynamic provisioning (15 min)
 
-**Your mission:** Find an existing working StorageClass (kind often provides `standard`). Create PVC `dynamic-claim` for 1Gi with that class, then mount it to a Pod named `dynamic-reader`. If no provisioner exists, mark this task as blocked and install one in your lab.
+**Your mission:** Find an existing working StorageClass (kind often provides `standard`). Create PVC `dynamic-claim` for 1Gi with that class, then mount it at `/data` to a Pod named `dynamic-reader`. If no provisioner exists, mark this task as blocked and install one in your lab.
 
 **Pass when:** Dynamic PVC Bound and mounted.
 
@@ -332,9 +802,169 @@ bash days/day04/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 04.6 — Persist and serve a generated page (20 min)
+
+**Workspace:** `cka-d04-workshop`. Use `kubectl -n cka-d04-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An initialization step must place data on persistent storage before a web process serves it.
+
+1. Create PVC `lab06-data`, ReadWriteOnce, 100Mi, using the default StorageClass.
+2. Create Pod `lab06-writer` with init container `seed` (busybox:1.36) writing `persistent-order-42` into `/data/index.html` on this claim.
+3. Run nginx:1.27 container `web` mounting the claim at `/usr/share/nginx/html`. Set Pod label app to its name.
+4. Expose Service `lab06-writer`, create client `lab06-client`, fetch the persisted page through the Service and record the response.
+
+**Pass when:** The PVC is Bound, the initialized web Pod is Ready, and its Service serves the page from the claim. Save the final inspection report to `answers/day04-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d04-workshop get pods,deploy,svc,job,pvc
+cat answers/day04-lab06.txt
+```
+
+## Exercise 04.7 — Recover a workload with a missing claim (20 min)
+
+**Workspace:** `cka-d04-workshop`. Use `kubectl -n cka-d04-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An archive writer is Pending because its requested storage claim has never been created.
+
+1. Diagnose seeded Pod `lab07-archive` and preserve its claim reference `lab07-missing`.
+2. Create the missing PVC with ReadWriteOnce and 100Mi from the default StorageClass.
+3. Provide ConfigMap `lab07-backup` with `record.txt=recovered-record`. Recreate the Pod with init container `restore` copying that file from `/backup` to `/data` on the claim.
+4. Keep a busybox main container running with the claim at `/data`; verify the restored file is readable and save the Pod and claim state.
+
+**Pass when:** The previously missing claim is Bound, the archive Pod is Ready, and its PVC holds `recovered-record`. Save the final inspection report to `answers/day04-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d04-workshop get pods,deploy,svc,job,pvc
+cat answers/day04-lab07.txt
+```
+
+## Exercise 04.8 — Give a stateful workload stable identity (20 min)
+
+**Workspace:** `cka-d04-workshop`. Use `kubectl -n cka-d04-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Build a two-member web archive with one persistent claim per ordinal.
+
+1. Create headless Service `lab08-headless` with port 80, selecting `app=lab08-archive`.
+2. Create StatefulSet `lab08-archive`, 2 nginx:1.27 replicas, serviceName `lab08-headless`.
+3. Use volumeClaimTemplate `data`, ReadWriteOnce, 100Mi; mount it at `/usr/share/nginx/html`. In an init container named `seed`, write the Pod hostname into index.html.
+4. Create busybox client `lab08-client`, request `lab08-archive-0.lab08-headless` and `lab08-archive-1.lab08-headless`, and save both responses to prove stable per-Pod routing.
+
+**Pass when:** Both members are Ready with their own claims and each ordinal DNS endpoint returns its own identity. Save the final inspection report to `answers/day04-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d04-workshop get pods,deploy,svc,job,pvc
+cat answers/day04-lab08.txt
+```
+
+## Exercise 04.9 — Assemble a read-only projected configuration (20 min)
+
+**Workspace:** `cka-d04-workshop`. Use `kubectl -n cka-d04-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A diagnostic agent needs configuration, a credential and its own identity in one directory.
+
+1. Create ConfigMap `lab09-config` with `APP_ENV=stage` and Secret `lab09-secret` with `API_KEY=practice-key`.
+2. Create busybox Pod `lab09-agent`, labelled `app=lab09-agent`, with projected volume `settings` mounted read-only at `/settings`.
+3. Project the ConfigMap key as `environment`, Secret key as `api-key`, and Downward API metadata.name as `pod-name`.
+4. Verify all three files inside the container and save the environment and Pod name to the report; do not write the credential to the report.
+
+**Pass when:** The agent is Ready, all three projected files contain the correct values, and its mount is read-only. Save the final inspection report to `answers/day04-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d04-workshop get pods,deploy,svc,job,pvc
+cat answers/day04-lab09.txt
+```
+
+## Exercise 04.10 — Build content before serving traffic (20 min)
+
+**Workspace:** `cka-d04-workshop`. Use `kubectl -n cka-d04-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The web container must start only after its content has been assembled.
+
+1. Create ConfigMap `lab10-source` with key `index.html` containing `workshop-ready`.
+2. Create Pod `lab10-site` with an init container `prepare` (busybox:1.36) that copies the source into a shared emptyDir named `content`.
+3. Run container `web` (nginx:1.27), mounting the shared directory at `/usr/share/nginx/html`. Mount the ConfigMap into the init container at `/source`.
+4. Label the Pod `app=lab10-site`, expose it through Service `lab10-site`, and use client Pod `lab10-client` to fetch the prepared page.
+
+**Pass when:** The init container succeeds, nginx is Ready, and the client receives exactly `workshop-ready`. Save the final inspection report to `answers/day04-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d04-workshop get pods,deploy,svc,job,pvc
+cat answers/day04-lab10.txt
+```
+
+## Exercise 04.11 — Run a reproducible batch calculation (20 min)
+
+**Workspace:** `cka-d04-workshop`. Use `kubectl -n cka-d04-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An operations report must be computed from configuration and finish successfully.
+
+1. Create ConfigMap `lab11-input` with `COUNT=7` and mount it at `/input` in Job `lab11-report`.
+2. Use busybox:1.36 to calculate the sum 1 through COUNT and print exactly `total=28` to the Job log.
+3. Set `backoffLimit: 2`, `completions: 1` and Pod `restartPolicy: Never`. The process must terminate after calculation.
+4. Wait for completion, inspect the Job and copy its log into `answers/day04-lab11.txt`.
+
+**Pass when:** The Job is Complete, uses the mounted configuration, and its real log contains `total=28`. Save the final inspection report to `answers/day04-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d04-workshop get pods,deploy,svc,job,pvc
+cat answers/day04-lab11.txt
+```
+
+## Exercise 04.12 — Constrain storage and configuration object growth (20 min)
+
+**Workspace:** `cka-d04-workshop`. Use `kubectl -n cka-d04-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A team can accidentally create too many claims and configuration objects. Set scoped object budgets without restricting other workshop Pods.
+
+1. Create ResourceQuota `lab12-budget` with hard limits `count/configmaps=30`, `count/secrets=30`, `persistentvolumeclaims=20`.
+2. Create ConfigMap `lab12-settings` with `MODE=bounded`, Secret `lab12-key` with `KEY=budget-key`, and PVC `lab12-data` (100Mi, ReadWriteOnce).
+3. Create busybox Pod `lab12-consumer`, inject MODE from the ConfigMap, mount the Secret read-only at `/key` and mount the PVC at `/data`.
+4. Write the runtime MODE to `/data/mode.txt`. Verify it reads `bounded`, the claim binds, and the quota status reports its object usage.
+
+**Pass when:** The quota exists with the specified object budgets, its consumer is Ready, and the mounted claim contains the configured mode. Save the final inspection report to `answers/day04-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d04-workshop get pods,deploy,svc,job,pvc
+cat answers/day04-lab12.txt
+```
+
+## Exercise 04.13 — Create a StorageClass and verify topology-aware provisioning (20 min)
+
+**Workspace:** `cka-d04-workshop`. Use `kubectl -n cka-d04-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Configure a new class instead of relying on the default. The installed local-path provisioner supports delayed binding.
+
+1. Create StorageClass `cka-d04-delayed`: provisioner rancher.io/local-path, reclaimPolicy Delete, volumeBindingMode WaitForFirstConsumer. Do not make it default.
+2. Create PVC `delayed-data`, ReadWriteOnce, 100Mi, explicitly selecting that class. Observe Pending before adding a consumer.
+3. Create busybox Pod `delayed-writer` mounting the claim at `/data`, write `class-ready` to `/data/proof.txt`.
+4. Inspect the resulting PV class, reclaim policy and node affinity; record why binding waited for the consumer.
+
+**Pass when:** The custom class provisions a Bound claim with node affinity, and its consumer reads class-ready. Save the final inspection report to `answers/day04-lab13.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d04-workshop get pods,deploy,svc,job,pvc
+cat answers/day04-lab13.txt
+```
 
 ---
-
 # Day 05 — kubeadm, Control Plane & etcd [ADMIN TRACK]
 
 **Initialize:** From the kit root, `bash days/day05/setup.sh`. **Score:** `bash days/day05/verify.sh`.
@@ -415,9 +1045,283 @@ bash days/day05/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 05.6 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d05-workshop`. Use `kubectl -n cka-d05-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab06-reader`, Role `lab06-read` and RoleBinding `lab06-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab06-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day05-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d05-workshop get pods,deploy,svc,job,pvc
+cat answers/day05-lab06.txt
+```
+
+## Exercise 05.7 — Place replicas across the worker nodes (20 min)
+
+**Workspace:** `cka-d05-workshop`. Use `kubectl -n cka-d05-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A replicated service must avoid the control plane and survive a single worker outage.
+
+1. Create Deployment `lab07-spread` with 2 nginx:1.27 replicas.
+2. Use required node affinity allowing hostnames `cka-14d-worker` and `cka-14d-worker2`.
+3. Use required Pod anti-affinity on `app=lab07-spread` and topologyKey `kubernetes.io/hostname` so the replicas use different workers.
+4. Expose Service `lab07-spread`, check that both replicas are Ready on different nodes, and save `get pods -o wide` output.
+
+**Pass when:** The two current replicas run on different allowed workers and the evidence records their node placement. Save the final inspection report to `answers/day05-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d05-workshop get pods,deploy,svc,job,pvc
+cat answers/day05-lab07.txt
+```
+
+## Exercise 05.8 — Protect availability during voluntary disruption (20 min)
+
+**Workspace:** `cka-d05-workshop`. Use `kubectl -n cka-d05-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A frontend needs one safe disruption at a time while three replicas serve requests.
+
+1. Create Deployment `lab08-frontend`, 3 nginx:1.27 replicas, with HTTP readiness `/` port 80.
+2. Expose Service `lab08-frontend` and create PodDisruptionBudget `lab08-budget` selecting only that Deployment.
+3. Set minAvailable to 2. Wait until the PDB observes all 3 healthy replicas and allows exactly one disruption.
+4. Inspect the PDB status and Deployment availability, then save both in a report. Do not drain shared nodes for this exercise.
+
+**Pass when:** All 3 replicas are Ready, the PDB protects at least 2, and it reports one permitted disruption. Save the final inspection report to `answers/day05-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d05-workshop get pods,deploy,svc,job,pvc
+cat answers/day05-lab08.txt
+```
+
+## Exercise 05.9 — Give a stateful workload stable identity (20 min)
+
+**Workspace:** `cka-d05-workshop`. Use `kubectl -n cka-d05-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Build a two-member web archive with one persistent claim per ordinal.
+
+1. Create headless Service `lab09-headless` with port 80, selecting `app=lab09-archive`.
+2. Create StatefulSet `lab09-archive`, 2 nginx:1.27 replicas, serviceName `lab09-headless`.
+3. Use volumeClaimTemplate `data`, ReadWriteOnce, 100Mi; mount it at `/usr/share/nginx/html`. In an init container named `seed`, write the Pod hostname into index.html.
+4. Create busybox client `lab09-client`, request `lab09-archive-0.lab09-headless` and `lab09-archive-1.lab09-headless`, and save both responses to prove stable per-Pod routing.
+
+**Pass when:** Both members are Ready with their own claims and each ordinal DNS endpoint returns its own identity. Save the final inspection report to `answers/day05-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d05-workshop get pods,deploy,svc,job,pvc
+cat answers/day05-lab09.txt
+```
+
+## Exercise 05.10 — Assemble a read-only projected configuration (20 min)
+
+**Workspace:** `cka-d05-workshop`. Use `kubectl -n cka-d05-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A diagnostic agent needs configuration, a credential and its own identity in one directory.
+
+1. Create ConfigMap `lab10-config` with `APP_ENV=stage` and Secret `lab10-secret` with `API_KEY=practice-key`.
+2. Create busybox Pod `lab10-agent`, labelled `app=lab10-agent`, with projected volume `settings` mounted read-only at `/settings`.
+3. Project the ConfigMap key as `environment`, Secret key as `api-key`, and Downward API metadata.name as `pod-name`.
+4. Verify all three files inside the container and save the environment and Pod name to the report; do not write the credential to the report.
+
+**Pass when:** The agent is Ready, all three projected files contain the correct values, and its mount is read-only. Save the final inspection report to `answers/day05-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d05-workshop get pods,deploy,svc,job,pvc
+cat answers/day05-lab10.txt
+```
+
+## Exercise 05.11 — Run a restricted application with writable scratch space (20 min)
+
+**Workspace:** `cka-d05-workshop`. Use `kubectl -n cka-d05-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Harden an application without breaking its need to write temporary files.
+
+1. Create ServiceAccount `lab11-app` and busybox Pod `lab11-secure` using it with service-account token automount disabled.
+2. Set Pod runAsUser 1000, runAsGroup 3000, fsGroup 2000 and runAsNonRoot true.
+3. For container `app`, disable privilege escalation, set a read-only root filesystem, drop ALL capabilities, and use RuntimeDefault seccomp.
+4. Mount emptyDir `scratch` at `/scratch`. Have the app write `secure-ready` to `/scratch/status` and stay running. Inspect its actual UID and the written file.
+
+**Pass when:** The restricted Pod is Ready, actually runs as UID 1000 and can write its scratch file without a writable root filesystem. Save the final inspection report to `answers/day05-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d05-workshop get pods,deploy,svc,job,pvc
+cat answers/day05-lab11.txt
+```
+
+## Exercise 05.12 — Constrain storage and configuration object growth (20 min)
+
+**Workspace:** `cka-d05-workshop`. Use `kubectl -n cka-d05-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A team can accidentally create too many claims and configuration objects. Set scoped object budgets without restricting other workshop Pods.
+
+1. Create ResourceQuota `lab12-budget` with hard limits `count/configmaps=30`, `count/secrets=30`, `persistentvolumeclaims=20`.
+2. Create ConfigMap `lab12-settings` with `MODE=bounded`, Secret `lab12-key` with `KEY=budget-key`, and PVC `lab12-data` (100Mi, ReadWriteOnce).
+3. Create busybox Pod `lab12-consumer`, inject MODE from the ConfigMap, mount the Secret read-only at `/key` and mount the PVC at `/data`.
+4. Write the runtime MODE to `/data/mode.txt`. Verify it reads `bounded`, the claim binds, and the quota status reports its object usage.
+
+**Pass when:** The quota exists with the specified object budgets, its consumer is Ready, and the mounted claim contains the configured mode. Save the final inspection report to `answers/day05-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d05-workshop get pods,deploy,svc,job,pvc
+cat answers/day05-lab12.txt
+```
+
+## Exercise 05.13 — Prepare Linux, containerd and Kubernetes packages [VM ONLY · MANUAL] (45–90 min)
+
+**Workspace:** Separate disposable Linux VMs accessed by SSH. The browser terminal remains connected to kind; it cannot operate these VMs.
+
+**Your mission:** On cp1, cp2, cp3 and worker, configure the host prerequisites,
+containerd and versioned Kubernetes packages. On lb, install HAProxy in lesson 02.
+Use the network plan in `admin/vm/README.md` and confirm the actual VM addresses first.
+
+1. Check hostname, UUID, IP, time synchronization, RAM and CPU. Give each VM its role's hostname.
+2. Disable swap persistently, enable IPv4 forwarding and bridge netfilter.
+3. Install containerd, select the systemd cgroup driver and verify the CRI socket.
+4. Install matching kubeadm/kubelet/kubectl 1.36.0 packages from the versioned repository and hold them.
+
+**Pass when:** `bash verify.sh infrastructure` passes on every Kubernetes VM;
+containerd is active, swap is off after reboot and the CRI reports RuntimeReady.
+Before CNI installation NetworkReady may be false. Explain why kubelet can restart
+before `kubeadm init` supplies its configuration.
+
+**Full runbook and reference answer:** `admin/vm/01-infrastructure.md`. Read `admin/vm/README.md` first.
+
+## Exercise 05.14 — Bootstrap kubeadm and join a worker [VM ONLY · MANUAL] (45–90 min)
+
+**Workspace:** Separate disposable Linux VMs accessed by SSH. The browser terminal remains connected to kind; it cannot operate these VMs.
+
+**Your mission:** Build a working two-node cluster behind a stable API endpoint.
+Complete infrastructure preparation first. Run role-specific commands over SSH.
+
+1. On lb, configure HAProxy TCP/6443 to the three future control-plane addresses; initially cp2/cp3 are unavailable.
+2. On cp1, run kubeadm init with controlPlaneEndpoint 192.168.56.10:6443, Pod CIDR 10.244.0.0/16 and containerd CRI socket.
+3. Install Calico through its operator, configure the matching Pod CIDR and VXLAN, and join worker using a fresh token.
+4. Create two web replicas on worker, expose ClusterIP and verify HTTP and DNS from a client Pod.
+
+**Pass when:** `bash verify.sh cluster` passes on cp1 with at least two Ready
+nodes, Calico reports Available, both web replicas are Ready, HTTP works and
+`kubernetes.default.svc.cluster.local` resolves. The kubeconfig uses the load
+balancer address, not cp1's individual address.
+
+**Full runbook and reference answer:** `admin/vm/02-bootstrap.md`. Read `admin/vm/README.md` first.
+
+## Exercise 05.15 — Build and test a highly available control plane [VM ONLY · MANUAL] (45–90 min)
+
+**Workspace:** Separate disposable Linux VMs accessed by SSH. The browser terminal remains connected to kind; it cannot operate these VMs.
+
+**Your mission:** Extend the existing cluster to three control-plane VMs and a
+three-member stacked etcd cluster behind the HAProxy endpoint.
+
+1. Prepare cp2/cp3 using lesson 01; verify unique identities and connectivity to cp1/lb.
+2. Upload certificates on cp1, generate a fresh token and join each new control plane using its own advertise address.
+3. Verify all three control planes, all three etcd members and API health through HAProxy. Inspect the difference between stacked and external etcd topologies.
+4. Stop the Kubernetes services on cp3; from cp1 prove API writes and application HTTP continue through the load balancer. Restore cp3 and verify all nodes recover.
+
+**Pass when:** `bash verify.sh ha` passes on cp1 before and after the outage;
+API create/read/delete operations and HTTP succeed during the outage. Explain
+why two etcd members cannot tolerate losing one, and why the single HAProxy VM
+remains a failure point (production needs a redundant LB/VIP).
+
+**Full runbook and reference answer:** `admin/vm/03-ha.md`. Read `admin/vm/README.md` first.
+
+## Exercise 05.16 — Upgrade a kubeadm cluster one minor version [VM ONLY · MANUAL] (45–90 min)
+
+**Workspace:** Separate disposable Linux VMs accessed by SSH. The browser terminal remains connected to kind; it cannot operate these VMs.
+
+**Your mission:** Upgrade the VM cluster from 1.36.0 to 1.37.0 while observing
+version skew, draining one node at a time and maintaining application availability.
+Read the version-specific official kubeadm upgrade page first.
+
+1. Back up etcd on cp1 and save current node versions. Check kubeadm upgrade plan.
+2. Change package repositories to v1.37 on each node as you reach it. Upgrade kubeadm first.
+3. On cp1 run kubeadm upgrade apply; on cp2/cp3 and worker run kubeadm upgrade node. Never run apply on the worker.
+4. Drain the node, upgrade kubelet/kubectl, reload systemd, restart kubelet, uncordon and wait for Ready before moving to the next node. Lesson 03 spreads the web replicas and adds a disruption budget. Standalone teaching Pods need `--force` and must be recreated afterward; controller-managed applications reschedule automatically.
+
+**Pass when:** `bash verify.sh upgraded` passes on cp1, all four nodes are
+Ready at v1.37.0, the API through HAProxy is healthy and application HTTP works.
+Retain pre-upgrade snapshot validation and node-version reports. Explain why
+skipping minor versions or upgrading kubelet ahead of the API server is invalid.
+
+**Full runbook and reference answer:** `admin/vm/04-upgrade.md`. Read `admin/vm/README.md` first.
+
+## Exercise 05.17 — Diagnose CRI, CNI and CSI interfaces [VM ONLY · MANUAL] (45–90 min)
+
+**Workspace:** Separate disposable Linux VMs accessed by SSH. The browser terminal remains connected to kind; it cannot operate these VMs.
+
+**Your mission:** Trace the runtime, network and storage interfaces from node
+configuration to working workloads. Use the VM cluster and compare with kind.
+
+1. Inspect containerd CRI info, kubelet runtime endpoint and cgroup drivers. Map a Kubernetes Pod to its sandbox/container with crictl.
+2. Inspect /etc/cni/net.d and /opt/cni/bin, Calico DaemonSet, Pod CIDRs, routes and cross-node traffic. Identify where NetworkPolicy is enforced.
+3. Install the pinned upstream CSI hostpath driver on this disposable lab. Inspect CSIDriver/CSINode objects, controller and node plugins, then create a StorageClass using hostpath.csi.k8s.io.
+4. Create and consume a claim; inspect its PV spec.csi, volumeHandle and node affinity. Explain why CSI hostpath is a single-node teaching driver and why local-path is not a CSI driver.
+
+**Pass when:** `bash verify.sh interfaces` passes on cp1, crictl info shows
+RuntimeReady, cross-node traffic and policy tests succeed, and a real CSI-backed
+PVC is Bound and readable. Record the CRI endpoint, CNI config and CSI driver name.
+
+**Full runbook and reference answer:** `admin/vm/05-interfaces.md`. Read `admin/vm/README.md` first.
+
+## Exercise 05.18 — Recover node services and control-plane certificates [VM ONLY · MANUAL] (45–90 min)
+
+**Workspace:** Separate disposable Linux VMs accessed by SSH. The browser terminal remains connected to kind; it cannot operate these VMs.
+
+**Your mission:** Diagnose actual Linux node failures and certificate lifecycle
+on the disposable VMs. Keep a working SSH session on cp1 throughout.
+
+1. On worker, stop containerd. From cp1 inspect Ready conditions/events; on worker inspect journalctl, systemctl and crictl. Restart containerd and verify recovery.
+2. Repeat for kubelet. Explain why stopping kubelet alone does not immediately stop already running containers.
+3. On cp3, inspect kubeadm certificate expiry, back up PKI and renew apiserver certificate. Restart its static Pod and verify TLS/API health through HAProxy.
+4. Inspect kubelet configuration, static manifests and logs. Compare node-service failure with an invalid static-Pod argument from the kind recovery drills.
+
+**Pass when:** `bash verify.sh recovery` passes on cp1 after each fault is
+repaired; all nodes recover, expiry output is recorded and the renewed API server
+is healthy. Do not stop containerd on all control planes at once.
+
+**Full runbook and reference answer:** `admin/vm/06-recovery.md`. Read `admin/vm/README.md` first.
+
+## Exercise 05.19 — Complete a VM cluster operations capstone [VM ONLY · MANUAL] (45–90 min)
+
+**Workspace:** Separate disposable Linux VMs accessed by SSH. The browser terminal remains connected to kind; it cannot operate these VMs.
+
+**Your mission:** Complete a 90-minute practical review using the HA cluster
+without opening the reference answer. Collect live evidence for every requirement.
+
+1. Confirm three control planes, healthy etcd quorum, all nodes on 1.37.0 and the load-balanced API endpoint.
+2. Create a least-privilege ServiceAccount in namespace vm-check that can list Pods but cannot read Secrets. Prove both permissions using impersonation.
+3. Deploy two web replicas with probes and requests/limits, expose their Service, and restrict ingress to the test client using NetworkPolicy. Prove allowed and denied traffic using the Service IP.
+4. Recreate a consumer of the CSI claim and verify its data persists. Drain/uncordon the worker and inspect rescheduling and any local-storage constraints.
+5. Back up etcd, validate the snapshot, repair one node-service fault, then rerun the full acceptance checklist.
+
+**Pass when:** `bash verify.sh capstone` passes on cp1; RBAC allowed/denied,
+NetworkPolicy allowed/denied, CSI data after Pod recreation, and the validated
+snapshot are all demonstrated. Review these functional results manually; the
+verifier checks cluster health and CSI state but does not award an official score.
+
+**Full runbook and reference answer:** `admin/vm/07-capstone.md`. Read `admin/vm/README.md` first.
 
 ---
-
 # Day 06 — RBAC, Drain, Helm, Kustomize
 
 **Initialize:** From the kit root, `bash days/day06/setup.sh`. **Score:** `bash days/day06/verify.sh`.
@@ -496,9 +1400,149 @@ bash days/day06/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 06.6 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d06-workshop`. Use `kubectl -n cka-d06-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab06-reader`, Role `lab06-read` and RoleBinding `lab06-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab06-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day06-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d06-workshop get pods,deploy,svc,job,pvc
+cat answers/day06-lab06.txt
+```
+
+## Exercise 06.7 — Protect availability during voluntary disruption (20 min)
+
+**Workspace:** `cka-d06-workshop`. Use `kubectl -n cka-d06-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A frontend needs one safe disruption at a time while three replicas serve requests.
+
+1. Create Deployment `lab07-frontend`, 3 nginx:1.27 replicas, with HTTP readiness `/` port 80.
+2. Expose Service `lab07-frontend` and create PodDisruptionBudget `lab07-budget` selecting only that Deployment.
+3. Set minAvailable to 2. Wait until the PDB observes all 3 healthy replicas and allows exactly one disruption.
+4. Inspect the PDB status and Deployment availability, then save both in a report. Do not drain shared nodes for this exercise.
+
+**Pass when:** All 3 replicas are Ready, the PDB protects at least 2, and it reports one permitted disruption. Save the final inspection report to `answers/day06-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d06-workshop get pods,deploy,svc,job,pvc
+cat answers/day06-lab07.txt
+```
+
+## Exercise 06.8 — Recover a failed rollout without losing service (20 min)
+
+**Workspace:** `cka-d06-workshop`. Use `kubectl -n cka-d06-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A release contains an invalid image. Restore a healthy version and configure a safe update strategy.
+
+1. Diagnose seeded Deployment `lab08-release` and Service `lab08-release`. Its image tag is invalid and its readiness port is wrong.
+2. Run 3 replicas of nginx:1.27 with readiness HTTP `/` on port 80.
+3. Use RollingUpdate with `maxSurge: 1`, `maxUnavailable: 0`, `revisionHistoryLimit: 3` and `minReadySeconds: 2`.
+4. Confirm rollout completion and ready Service endpoints. Test HTTP from `lab08-client` and record the final Deployment state.
+
+**Pass when:** All 3 updated replicas are Ready, both rollout controls are set, and the client reaches the release Service. Save the final inspection report to `answers/day06-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d06-workshop get pods,deploy,svc,job,pvc
+cat answers/day06-lab08.txt
+```
+
+## Exercise 06.9 — Promote an application through a Kustomize overlay (20 min)
+
+**Workspace:** `cka-d06-workshop`. Use `kubectl -n cka-d06-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Create an editable base and a production overlay instead of copying a generated manifest by hand.
+
+1. Create a base under `answers/day06-lab09/base` for Deployment `lab09-app` (nginx:1.26, 1 replica) and its port-80 Service.
+2. Create an overlay under `answers/day06-lab09/prod`. Set namespace `cka-d06-workshop`, change the image to nginx:1.27 and replicas to 2, and apply label `environment=prod` to both resources and Pod templates.
+3. Generate ConfigMap `lab09-settings` using configMapGenerator with `MODE=production`; disable the name suffix hash for this exercise.
+4. Render with kubectl kustomize, apply with kubectl apply -k, and save the rendered YAML as the inspection report. Verify the live Deployment and Service.
+
+**Pass when:** The production overlay files exist, the rendered report includes the required transformations, and the live resources match. Save the final inspection report to `answers/day06-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d06-workshop get pods,deploy,svc,job,pvc
+cat answers/day06-lab09.txt
+```
+
+## Exercise 06.10 — Schedule and test a maintenance job (20 min)
+
+**Workspace:** `cka-d06-workshop`. Use `kubectl -n cka-d06-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Prepare a periodic maintenance task and prove it can run without waiting for the next schedule.
+
+1. Create ConfigMap `lab10-config` with `MESSAGE=maintenance-ok`.
+2. Create CronJob `lab10-maintenance`, schedule `*/15 * * * *`, `concurrencyPolicy: Forbid`, `suspend: true`, successful history 2, failed history 1.
+3. Its busybox container must read MESSAGE through a ConfigMap key reference, print it and exit; use restartPolicy Never.
+4. Create one-off Job `lab10-once` from that CronJob, wait until it is Complete, and save its logs in the evidence file. Leave the CronJob suspended so practice does not accumulate background Jobs.
+
+**Pass when:** The suspended CronJob has the required scheduling settings and the one-off Job completes with `maintenance-ok` in its log. Save the final inspection report to `answers/day06-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d06-workshop get pods,deploy,svc,job,pvc
+cat answers/day06-lab10.txt
+```
+
+## Exercise 06.11 — Run a restricted application with writable scratch space (20 min)
+
+**Workspace:** `cka-d06-workshop`. Use `kubectl -n cka-d06-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Harden an application without breaking its need to write temporary files.
+
+1. Create ServiceAccount `lab11-app` and busybox Pod `lab11-secure` using it with service-account token automount disabled.
+2. Set Pod runAsUser 1000, runAsGroup 3000, fsGroup 2000 and runAsNonRoot true.
+3. For container `app`, disable privilege escalation, set a read-only root filesystem, drop ALL capabilities, and use RuntimeDefault seccomp.
+4. Mount emptyDir `scratch` at `/scratch`. Have the app write `secure-ready` to `/scratch/status` and stay running. Inspect its actual UID and the written file.
+
+**Pass when:** The restricted Pod is Ready, actually runs as UID 1000 and can write its scratch file without a writable root filesystem. Save the final inspection report to `answers/day06-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d06-workshop get pods,deploy,svc,job,pvc
+cat answers/day06-lab11.txt
+```
+
+## Exercise 06.12 — Prepare and gracefully stop a web process (20 min)
+
+**Workspace:** `cka-d06-workshop`. Use `kubectl -n cka-d06-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A web container needs lifecycle hooks, a health gate and time to finish during termination.
+
+1. Create Deployment `lab12-lifecycle`, 2 nginx:1.27 replicas.
+2. Set postStart exec to write `hook-ready` into `/usr/share/nginx/html/health.txt`, and preStop exec to sleep 3 seconds.
+3. Set terminationGracePeriodSeconds 15 and HTTP readiness `/health.txt` on port 80.
+4. Expose Service `lab12-lifecycle`, create busybox client `lab12-client` and verify `/health.txt` returns `hook-ready`.
+
+**Pass when:** Both replicas pass the file-based readiness gate, the lifecycle hooks and grace period match, and the Service serves `hook-ready`. Save the final inspection report to `answers/day06-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d06-workshop get pods,deploy,svc,job,pvc
+cat answers/day06-lab12.txt
+```
 
 ---
-
 # Day 07 — Broken Workloads — Fix All Five
 
 **Initialize:** From the kit root, `bash days/day07/setup.sh`. **Score:** `bash days/day07/verify.sh`.
@@ -575,9 +1619,149 @@ bash days/day07/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 07.6 — Repair missing keys and stale application configuration (20 min)
+
+**Workspace:** `cka-d07-workshop`. Use `kubectl -n cka-d07-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An application cannot start because its environment and volume refer to configuration keys that do not exist.
+
+1. Inspect seeded Deployment `lab06-config-app` and ConfigMap `lab06-settings`; preserve their names.
+2. Provide ConfigMap keys `MODE=production` and `index.html=config-repaired`, and Secret `lab06-token` key `TOKEN=recovered-token`.
+3. Run 2 nginx:1.27 replicas. Inject MODE and TOKEN with key references; mount index.html into nginx using a subPath mount. Restart the Deployment after repairing the configuration so the subPath mount is recreated.
+4. Expose Service `lab06-config-app` and create client `lab06-client`; verify the repaired page and runtime MODE.
+
+**Pass when:** Both replicas recover from configuration errors, use key references, and serve `config-repaired` through the Service. Save the final inspection report to `answers/day07-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d07-workshop get pods,deploy,svc,job,pvc
+cat answers/day07-lab06.txt
+```
+
+## Exercise 07.7 — Recover an application blocked by its init container (20 min)
+
+**Workspace:** `cka-d07-workshop`. Use `kubectl -n cka-d07-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The application image is correct, but its prerequisite check fails before the main container can start.
+
+1. Inspect Pod `lab07-blocked` and the previous output of its init container `validate`.
+2. Create ConfigMap `lab07-input` with key `STATUS=ready`; mount it in the init container at `/input`.
+3. The busybox init container must validate STATUS and write `validated` to an emptyDir named `work`. Container `app` must read that file and stay running.
+4. Recreate the Pod if its immutable fields need changes. Verify both successful initialization and the running app, and save an inspection report.
+
+**Pass when:** The repaired init container terminates successfully, the main container is Ready and its shared status file reads `validated`. Save the final inspection report to `answers/day07-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d07-workshop get pods,deploy,svc,job,pvc
+cat answers/day07-lab07.txt
+```
+
+## Exercise 07.8 — Recover traffic from an incorrect readiness gate (20 min)
+
+**Workspace:** `cka-d07-workshop`. Use `kubectl -n cka-d07-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The containers run but never enter Service endpoints because the health URL and port are wrong.
+
+1. Inspect Deployment `lab08-unready` and Service `lab08-unready`.
+2. Create ConfigMap `lab08-page` containing `health.txt=ready-now`, mount it at `/usr/share/nginx/html/health.txt` using subPath.
+3. Repair the nginx readiness probe to HTTP `/health.txt` port 80, periodSeconds 2. Keep 2 replicas on nginx:1.27.
+4. Create client `lab08-client`, verify the Service serves `/health.txt`, and record the Deployment readiness and Service state.
+
+**Pass when:** Both replicas are Ready, the corrected probe checks the mounted file, and the Service returns `ready-now`. Save the final inspection report to `answers/day07-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d07-workshop get pods,deploy,svc,job,pvc
+cat answers/day07-lab08.txt
+```
+
+## Exercise 07.9 — Repair a two-layer Service routing failure (20 min)
+
+**Workspace:** `cka-d07-workshop`. Use `kubectl -n cka-d07-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A healthy-looking Service has no useful backend because both its selector and named target port are wrong.
+
+1. Inspect seeded Deployment `lab09-web` and Service `lab09-web`. Keep the Deployment name, image nginx:1.27 and its 2 replicas.
+2. Label template Pods `app=lab09-web`. Give the web container a named port `http` on 80.
+3. Repair the Service selector and use targetPort `http` with Service port 8080 named `http`.
+4. Create busybox Pod `lab09-client`, verify `http://lab09-web:8080`, then report the Service and ready EndpointSlices.
+
+**Pass when:** The named-port Service selects the correct Ready replicas and returns HTTP successfully on port 8080. Save the final inspection report to `answers/day07-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d07-workshop get pods,deploy,svc,job,pvc
+cat answers/day07-lab09.txt
+```
+
+## Exercise 07.10 — Diagnose and repair a crashing process (20 min)
+
+**Workspace:** `cka-d07-workshop`. Use `kubectl -n cka-d07-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A worker repeatedly exits because its startup command and configuration disagree.
+
+1. Inspect seeded Pod `lab10-worker`; use describe and container logs to identify its startup failure.
+2. Create ConfigMap `lab10-worker-config` with `QUEUE=orders` and inject QUEUE through a key reference.
+3. Recreate the busybox Pod with command `sh -c`, validate QUEUE equals orders, write `queue=orders` to `/tmp/worker.status`, and sleep 86400.
+4. Wait for Ready, read the status file inside the worker, and save the inspected Pod state.
+
+**Pass when:** The worker is Ready with the repaired command and ConfigMap reference, and its runtime status is `queue=orders`. Save the final inspection report to `answers/day07-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d07-workshop get pods,deploy,svc,job,pvc
+cat answers/day07-lab10.txt
+```
+
+## Exercise 07.11 — Recover a workload with a missing claim (20 min)
+
+**Workspace:** `cka-d07-workshop`. Use `kubectl -n cka-d07-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An archive writer is Pending because its requested storage claim has never been created.
+
+1. Diagnose seeded Pod `lab11-archive` and preserve its claim reference `lab11-missing`.
+2. Create the missing PVC with ReadWriteOnce and 100Mi from the default StorageClass.
+3. Provide ConfigMap `lab11-backup` with `record.txt=recovered-record`. Recreate the Pod with init container `restore` copying that file from `/backup` to `/data` on the claim.
+4. Keep a busybox main container running with the claim at `/data`; verify the restored file is readable and save the Pod and claim state.
+
+**Pass when:** The previously missing claim is Bound, the archive Pod is Ready, and its PVC holds `recovered-record`. Save the final inspection report to `answers/day07-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d07-workshop get pods,deploy,svc,job,pvc
+cat answers/day07-lab11.txt
+```
+
+## Exercise 07.12 — Repair an impossible scheduling request (20 min)
+
+**Workspace:** `cka-d07-workshop`. Use `kubectl -n cka-d07-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Two replicas cannot schedule because their template requests a nonexistent node and an impossible amount of CPU.
+
+1. Inspect Deployment `lab12-pending` and its FailedScheduling events.
+2. Remove the obsolete nodeSelector `workshop.invalid/node=missing`; do not add that label to a node.
+3. Set CPU request 50m, memory request 32Mi, CPU limit 250m, memory limit 128Mi. Keep 2 nginx:1.27 replicas.
+4. Expose Service `lab12-pending`, create client `lab12-client`, verify HTTP and record the final node placement.
+
+**Pass when:** The obsolete selector is gone, requests and limits are reasonable, both replicas run and the Service is reachable. Save the final inspection report to `answers/day07-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d07-workshop get pods,deploy,svc,job,pvc
+cat answers/day07-lab12.txt
+```
 
 ---
-
 # Day 08 — Cluster Troubleshooting — Safe & Isolated
 
 **Initialize:** From the kit root, `bash days/day08/setup.sh`. **Score:** `bash days/day08/verify.sh`.
@@ -656,9 +1840,169 @@ bash days/day08/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 08.6 — Recover a failed rollout without losing service (20 min)
+
+**Workspace:** `cka-d08-workshop`. Use `kubectl -n cka-d08-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A release contains an invalid image. Restore a healthy version and configure a safe update strategy.
+
+1. Diagnose seeded Deployment `lab06-release` and Service `lab06-release`. Its image tag is invalid and its readiness port is wrong.
+2. Run 3 replicas of nginx:1.27 with readiness HTTP `/` on port 80.
+3. Use RollingUpdate with `maxSurge: 1`, `maxUnavailable: 0`, `revisionHistoryLimit: 3` and `minReadySeconds: 2`.
+4. Confirm rollout completion and ready Service endpoints. Test HTTP from `lab06-client` and record the final Deployment state.
+
+**Pass when:** All 3 updated replicas are Ready, both rollout controls are set, and the client reaches the release Service. Save the final inspection report to `answers/day08-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d08-workshop get pods,deploy,svc,job,pvc
+cat answers/day08-lab06.txt
+```
+
+## Exercise 08.7 — Repair missing keys and stale application configuration (20 min)
+
+**Workspace:** `cka-d08-workshop`. Use `kubectl -n cka-d08-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An application cannot start because its environment and volume refer to configuration keys that do not exist.
+
+1. Inspect seeded Deployment `lab07-config-app` and ConfigMap `lab07-settings`; preserve their names.
+2. Provide ConfigMap keys `MODE=production` and `index.html=config-repaired`, and Secret `lab07-token` key `TOKEN=recovered-token`.
+3. Run 2 nginx:1.27 replicas. Inject MODE and TOKEN with key references; mount index.html into nginx using a subPath mount. Restart the Deployment after repairing the configuration so the subPath mount is recreated.
+4. Expose Service `lab07-config-app` and create client `lab07-client`; verify the repaired page and runtime MODE.
+
+**Pass when:** Both replicas recover from configuration errors, use key references, and serve `config-repaired` through the Service. Save the final inspection report to `answers/day08-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d08-workshop get pods,deploy,svc,job,pvc
+cat answers/day08-lab07.txt
+```
+
+## Exercise 08.8 — Recover a workload with a missing claim (20 min)
+
+**Workspace:** `cka-d08-workshop`. Use `kubectl -n cka-d08-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An archive writer is Pending because its requested storage claim has never been created.
+
+1. Diagnose seeded Pod `lab08-archive` and preserve its claim reference `lab08-missing`.
+2. Create the missing PVC with ReadWriteOnce and 100Mi from the default StorageClass.
+3. Provide ConfigMap `lab08-backup` with `record.txt=recovered-record`. Recreate the Pod with init container `restore` copying that file from `/backup` to `/data` on the claim.
+4. Keep a busybox main container running with the claim at `/data`; verify the restored file is readable and save the Pod and claim state.
+
+**Pass when:** The previously missing claim is Bound, the archive Pod is Ready, and its PVC holds `recovered-record`. Save the final inspection report to `answers/day08-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d08-workshop get pods,deploy,svc,job,pvc
+cat answers/day08-lab08.txt
+```
+
+## Exercise 08.9 — Recover an application blocked by its init container (20 min)
+
+**Workspace:** `cka-d08-workshop`. Use `kubectl -n cka-d08-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The application image is correct, but its prerequisite check fails before the main container can start.
+
+1. Inspect Pod `lab09-blocked` and the previous output of its init container `validate`.
+2. Create ConfigMap `lab09-input` with key `STATUS=ready`; mount it in the init container at `/input`.
+3. The busybox init container must validate STATUS and write `validated` to an emptyDir named `work`. Container `app` must read that file and stay running.
+4. Recreate the Pod if its immutable fields need changes. Verify both successful initialization and the running app, and save an inspection report.
+
+**Pass when:** The repaired init container terminates successfully, the main container is Ready and its shared status file reads `validated`. Save the final inspection report to `answers/day08-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d08-workshop get pods,deploy,svc,job,pvc
+cat answers/day08-lab09.txt
+```
+
+## Exercise 08.10 — Recover traffic from an incorrect readiness gate (20 min)
+
+**Workspace:** `cka-d08-workshop`. Use `kubectl -n cka-d08-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The containers run but never enter Service endpoints because the health URL and port are wrong.
+
+1. Inspect Deployment `lab10-unready` and Service `lab10-unready`.
+2. Create ConfigMap `lab10-page` containing `health.txt=ready-now`, mount it at `/usr/share/nginx/html/health.txt` using subPath.
+3. Repair the nginx readiness probe to HTTP `/health.txt` port 80, periodSeconds 2. Keep 2 replicas on nginx:1.27.
+4. Create client `lab10-client`, verify the Service serves `/health.txt`, and record the Deployment readiness and Service state.
+
+**Pass when:** Both replicas are Ready, the corrected probe checks the mounted file, and the Service returns `ready-now`. Save the final inspection report to `answers/day08-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d08-workshop get pods,deploy,svc,job,pvc
+cat answers/day08-lab10.txt
+```
+
+## Exercise 08.11 — Allow DNS and one application egress destination (20 min)
+
+**Workspace:** `cka-d08-workshop`. Use `kubectl -n cka-d08-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An application client may resolve cluster names and contact its API, but must not contact an unrelated web service.
+
+1. Create Deployments and port-80 Services `lab11-api` and `lab11-decoy`, one nginx replica each.
+2. Create busybox Pod `lab11-client` labelled `role=lab11-restricted`.
+3. Create egress-only NetworkPolicy `lab11-egress` selecting that client. Permit UDP/TCP 53 to Pods labelled `k8s-app=kube-dns` in namespace `kube-system`, plus TCP/80 to `app=lab11-api` Pods in this namespace.
+4. Prove the client resolves the API, can fetch its page, and cannot fetch the decoy. Save allowed/blocked outcomes.
+
+**Pass when:** The selected client reaches the API through DNS while HTTP to the healthy decoy is denied. Save the final inspection report to `answers/day08-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d08-workshop get pods,deploy,svc,job,pvc
+cat answers/day08-lab11.txt
+```
+
+## Exercise 08.12 — Protect availability during voluntary disruption (20 min)
+
+**Workspace:** `cka-d08-workshop`. Use `kubectl -n cka-d08-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A frontend needs one safe disruption at a time while three replicas serve requests.
+
+1. Create Deployment `lab12-frontend`, 3 nginx:1.27 replicas, with HTTP readiness `/` port 80.
+2. Expose Service `lab12-frontend` and create PodDisruptionBudget `lab12-budget` selecting only that Deployment.
+3. Set minAvailable to 2. Wait until the PDB observes all 3 healthy replicas and allows exactly one disruption.
+4. Inspect the PDB status and Deployment availability, then save both in a report. Do not drain shared nodes for this exercise.
+
+**Pass when:** All 3 replicas are Ready, the PDB protects at least 2, and it reports one permitted disruption. Save the final inspection report to `answers/day08-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d08-workshop get pods,deploy,svc,job,pvc
+cat answers/day08-lab12.txt
+```
+
+## Exercise 08.13 — Repair and configure a CoreDNS component with Kustomize (20 min)
+
+**Workspace:** `cka-d08-workshop`. Use `kubectl -n cka-d08-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An isolated CoreDNS Deployment has an invalid Corefile. Fix this component without breaking the shared kube-system DNS.
+
+1. Inspect the logs of seeded Deployment `lab-dns` to identify its invalid plugin.
+2. Create a Kustomize directory under `answers/dns-component` containing the ConfigMap, Deployment and Service. Repair Corefile to serve zone `exam.internal` on port 1053 using hosts: `10.20.30.40 api.exam.internal`.
+3. Keep image registry.k8s.io/coredns/coredns:v1.12.0, mount the Corefile at /etc/coredns, and expose Service lab-dns UDP and TCP port 53 to 1053.
+4. Apply the component with kubectl apply -k, restart the Deployment, and use busybox Pod dns-test to query api.exam.internal through the Service IP. Save logs and the successful answer.
+
+**Pass when:** CoreDNS runs, the custom DNS answer is correct, and editable Kustomize files exist. Save the final inspection report to `answers/day08-lab13.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d08-workshop get pods,deploy,svc,job,pvc
+cat answers/day08-lab13.txt
+```
 
 ---
-
 # Day 09 — Mixed Speed Challenge
 
 **Initialize:** From the kit root, `bash days/day09/setup.sh`. **Score:** `bash days/day09/verify.sh`.
@@ -735,9 +2079,149 @@ bash days/day09/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 09.6 — Release a configured application (20 min)
+
+**Workspace:** `cka-d09-workshop`. Use `kubectl -n cka-d09-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A small API needs its runtime settings and credentials supplied independently of its image.
+
+1. Create ConfigMap `lab06-settings` with `MODE=production` and `REGION=local`, and Secret `lab06-credentials` with `TOKEN=practice-token`.
+2. Create Deployment `lab06-api` with 2 replicas of `nginx:1.27`. Inject `MODE` and `REGION` from the ConfigMap and `TOKEN` from the Secret using key references.
+3. Set HTTP readiness on `/` port 80. Expose the Deployment with a ClusterIP Service of the same name, port 80 to 80.
+4. Create busybox Pod `lab06-client`, prove the Service answers HTTP, and inspect the injected variables in an API Pod.
+
+**Pass when:** Both API replicas are Ready, their configuration uses the required references, and the Service is reachable from the client. Save the final inspection report to `answers/day09-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d09-workshop get pods,deploy,svc,job,pvc
+cat answers/day09-lab06.txt
+```
+
+## Exercise 09.7 — Restrict backend traffic to approved clients (20 min)
+
+**Workspace:** `cka-d09-workshop`. Use `kubectl -n cka-d09-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An internal backend must answer approved clients while rejecting unrelated Pods.
+
+1. Create Deployment `lab07-backend`, 2 nginx:1.27 replicas, and Service `lab07-backend` on port 80.
+2. Create busybox Pods `lab07-trusted` and `lab07-outsider`. Label only the trusted one `access=lab07-approved`.
+3. Create NetworkPolicy `lab07-backend-ingress` selecting only `app=lab07-backend`. Permit ingress TCP/80 from Pods with `access=lab07-approved` in this namespace.
+4. Verify that trusted HTTP succeeds and outsider HTTP times out; save both outcomes. Leave other exercises unaffected.
+
+**Pass when:** Both backend replicas are Ready, trusted HTTP works, and the healthy outsider cannot reach the existing Service. Save the final inspection report to `answers/day09-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d09-workshop get pods,deploy,svc,job,pvc
+cat answers/day09-lab07.txt
+```
+
+## Exercise 09.8 — Persist and serve a generated page (20 min)
+
+**Workspace:** `cka-d09-workshop`. Use `kubectl -n cka-d09-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An initialization step must place data on persistent storage before a web process serves it.
+
+1. Create PVC `lab08-data`, ReadWriteOnce, 100Mi, using the default StorageClass.
+2. Create Pod `lab08-writer` with init container `seed` (busybox:1.36) writing `persistent-order-42` into `/data/index.html` on this claim.
+3. Run nginx:1.27 container `web` mounting the claim at `/usr/share/nginx/html`. Set Pod label app to its name.
+4. Expose Service `lab08-writer`, create client `lab08-client`, fetch the persisted page through the Service and record the response.
+
+**Pass when:** The PVC is Bound, the initialized web Pod is Ready, and its Service serves the page from the claim. Save the final inspection report to `answers/day09-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d09-workshop get pods,deploy,svc,job,pvc
+cat answers/day09-lab08.txt
+```
+
+## Exercise 09.9 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d09-workshop`. Use `kubectl -n cka-d09-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab09-reader`, Role `lab09-read` and RoleBinding `lab09-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab09-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day09-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d09-workshop get pods,deploy,svc,job,pvc
+cat answers/day09-lab09.txt
+```
+
+## Exercise 09.10 — Cut traffic over to a green release (20 min)
+
+**Workspace:** `cka-d09-workshop`. Use `kubectl -n cka-d09-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Run blue and green versions together, validate green, then direct production traffic only to green.
+
+1. Create Deployments `lab10-blue` and `lab10-green`, 1 nginx:1.27 replica each, labelled by their app names.
+2. Give each a ConfigMap-backed index.html: `lab10-blue-content` serves `release=blue`; `lab10-green-content` serves `release=green`.
+3. Create Service `lab10-live` on port 80, targeting only the green Deployment. Keep the blue Deployment healthy for rollback.
+4. Create busybox client `lab10-client`, retrieve the page through `lab10-live`, and record its `release=green` response.
+
+**Pass when:** Both releases remain Ready, the live selector points to green, and its HTTP response is `release=green`. Save the final inspection report to `answers/day09-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d09-workshop get pods,deploy,svc,job,pvc
+cat answers/day09-lab10.txt
+```
+
+## Exercise 09.11 — Run a reproducible batch calculation (20 min)
+
+**Workspace:** `cka-d09-workshop`. Use `kubectl -n cka-d09-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An operations report must be computed from configuration and finish successfully.
+
+1. Create ConfigMap `lab11-input` with `COUNT=7` and mount it at `/input` in Job `lab11-report`.
+2. Use busybox:1.36 to calculate the sum 1 through COUNT and print exactly `total=28` to the Job log.
+3. Set `backoffLimit: 2`, `completions: 1` and Pod `restartPolicy: Never`. The process must terminate after calculation.
+4. Wait for completion, inspect the Job and copy its log into `answers/day09-lab11.txt`.
+
+**Pass when:** The Job is Complete, uses the mounted configuration, and its real log contains `total=28`. Save the final inspection report to `answers/day09-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d09-workshop get pods,deploy,svc,job,pvc
+cat answers/day09-lab11.txt
+```
+
+## Exercise 09.12 — Separate startup, readiness and liveness (20 min)
+
+**Workspace:** `cka-d09-workshop`. Use `kubectl -n cka-d09-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A web service needs three independent health gates and predictable resource use.
+
+1. Create Deployment `lab12-health`, 2 nginx:1.27 replicas.
+2. Set startupProbe, readinessProbe and livenessProbe to HTTP `/` on port 80. Set startup failureThreshold 30 and periodSeconds 2.
+3. Set CPU request 50m, memory request 32Mi, CPU limit 250m, memory limit 128Mi. Use a named container port `http` at 80.
+4. Expose Service `lab12-health` using targetPort `http`; create client `lab12-client` and verify HTTP through the named-port Service.
+
+**Pass when:** Both replicas are Ready, all three probes and resources are configured, and the named-port Service returns HTTP successfully. Save the final inspection report to `answers/day09-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d09-workshop get pods,deploy,svc,job,pvc
+cat answers/day09-lab12.txt
+```
 
 ---
-
 # Day 10 — Timed Mock Exam A — 100 Points
 
 **Initialize:** From the kit root, `bash days/day10/setup.sh`. **Score:** `bash days/day10/verify.sh`.
@@ -816,9 +2300,149 @@ bash days/day10/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 10.6 — Recover a failed rollout without losing service (20 min)
+
+**Workspace:** `cka-d10-workshop`. Use `kubectl -n cka-d10-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A release contains an invalid image. Restore a healthy version and configure a safe update strategy.
+
+1. Diagnose seeded Deployment `lab06-release` and Service `lab06-release`. Its image tag is invalid and its readiness port is wrong.
+2. Run 3 replicas of nginx:1.27 with readiness HTTP `/` on port 80.
+3. Use RollingUpdate with `maxSurge: 1`, `maxUnavailable: 0`, `revisionHistoryLimit: 3` and `minReadySeconds: 2`.
+4. Confirm rollout completion and ready Service endpoints. Test HTTP from `lab06-client` and record the final Deployment state.
+
+**Pass when:** All 3 updated replicas are Ready, both rollout controls are set, and the client reaches the release Service. Save the final inspection report to `answers/day10-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d10-workshop get pods,deploy,svc,job,pvc
+cat answers/day10-lab06.txt
+```
+
+## Exercise 10.7 — Restrict backend traffic to approved clients (20 min)
+
+**Workspace:** `cka-d10-workshop`. Use `kubectl -n cka-d10-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An internal backend must answer approved clients while rejecting unrelated Pods.
+
+1. Create Deployment `lab07-backend`, 2 nginx:1.27 replicas, and Service `lab07-backend` on port 80.
+2. Create busybox Pods `lab07-trusted` and `lab07-outsider`. Label only the trusted one `access=lab07-approved`.
+3. Create NetworkPolicy `lab07-backend-ingress` selecting only `app=lab07-backend`. Permit ingress TCP/80 from Pods with `access=lab07-approved` in this namespace.
+4. Verify that trusted HTTP succeeds and outsider HTTP times out; save both outcomes. Leave other exercises unaffected.
+
+**Pass when:** Both backend replicas are Ready, trusted HTTP works, and the healthy outsider cannot reach the existing Service. Save the final inspection report to `answers/day10-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d10-workshop get pods,deploy,svc,job,pvc
+cat answers/day10-lab07.txt
+```
+
+## Exercise 10.8 — Persist and serve a generated page (20 min)
+
+**Workspace:** `cka-d10-workshop`. Use `kubectl -n cka-d10-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An initialization step must place data on persistent storage before a web process serves it.
+
+1. Create PVC `lab08-data`, ReadWriteOnce, 100Mi, using the default StorageClass.
+2. Create Pod `lab08-writer` with init container `seed` (busybox:1.36) writing `persistent-order-42` into `/data/index.html` on this claim.
+3. Run nginx:1.27 container `web` mounting the claim at `/usr/share/nginx/html`. Set Pod label app to its name.
+4. Expose Service `lab08-writer`, create client `lab08-client`, fetch the persisted page through the Service and record the response.
+
+**Pass when:** The PVC is Bound, the initialized web Pod is Ready, and its Service serves the page from the claim. Save the final inspection report to `answers/day10-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d10-workshop get pods,deploy,svc,job,pvc
+cat answers/day10-lab08.txt
+```
+
+## Exercise 10.9 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d10-workshop`. Use `kubectl -n cka-d10-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab09-reader`, Role `lab09-read` and RoleBinding `lab09-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab09-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day10-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d10-workshop get pods,deploy,svc,job,pvc
+cat answers/day10-lab09.txt
+```
+
+## Exercise 10.10 — Release a configured application (20 min)
+
+**Workspace:** `cka-d10-workshop`. Use `kubectl -n cka-d10-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A small API needs its runtime settings and credentials supplied independently of its image.
+
+1. Create ConfigMap `lab10-settings` with `MODE=production` and `REGION=local`, and Secret `lab10-credentials` with `TOKEN=practice-token`.
+2. Create Deployment `lab10-api` with 2 replicas of `nginx:1.27`. Inject `MODE` and `REGION` from the ConfigMap and `TOKEN` from the Secret using key references.
+3. Set HTTP readiness on `/` port 80. Expose the Deployment with a ClusterIP Service of the same name, port 80 to 80.
+4. Create busybox Pod `lab10-client`, prove the Service answers HTTP, and inspect the injected variables in an API Pod.
+
+**Pass when:** Both API replicas are Ready, their configuration uses the required references, and the Service is reachable from the client. Save the final inspection report to `answers/day10-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d10-workshop get pods,deploy,svc,job,pvc
+cat answers/day10-lab10.txt
+```
+
+## Exercise 10.11 — Schedule and test a maintenance job (20 min)
+
+**Workspace:** `cka-d10-workshop`. Use `kubectl -n cka-d10-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Prepare a periodic maintenance task and prove it can run without waiting for the next schedule.
+
+1. Create ConfigMap `lab11-config` with `MESSAGE=maintenance-ok`.
+2. Create CronJob `lab11-maintenance`, schedule `*/15 * * * *`, `concurrencyPolicy: Forbid`, `suspend: true`, successful history 2, failed history 1.
+3. Its busybox container must read MESSAGE through a ConfigMap key reference, print it and exit; use restartPolicy Never.
+4. Create one-off Job `lab11-once` from that CronJob, wait until it is Complete, and save its logs in the evidence file. Leave the CronJob suspended so practice does not accumulate background Jobs.
+
+**Pass when:** The suspended CronJob has the required scheduling settings and the one-off Job completes with `maintenance-ok` in its log. Save the final inspection report to `answers/day10-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d10-workshop get pods,deploy,svc,job,pvc
+cat answers/day10-lab11.txt
+```
+
+## Exercise 10.12 — Place replicas across the worker nodes (20 min)
+
+**Workspace:** `cka-d10-workshop`. Use `kubectl -n cka-d10-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A replicated service must avoid the control plane and survive a single worker outage.
+
+1. Create Deployment `lab12-spread` with 2 nginx:1.27 replicas.
+2. Use required node affinity allowing hostnames `cka-14d-worker` and `cka-14d-worker2`.
+3. Use required Pod anti-affinity on `app=lab12-spread` and topologyKey `kubernetes.io/hostname` so the replicas use different workers.
+4. Expose Service `lab12-spread`, check that both replicas are Ready on different nodes, and save `get pods -o wide` output.
+
+**Pass when:** The two current replicas run on different allowed workers and the evidence records their node placement. Save the final inspection report to `answers/day10-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d10-workshop get pods,deploy,svc,job,pvc
+cat answers/day10-lab12.txt
+```
 
 ---
-
 # Day 11 — Advanced Troubleshooting
 
 **Initialize:** From the kit root, `bash days/day11/setup.sh`. **Score:** `bash days/day11/verify.sh`.
@@ -897,9 +2521,149 @@ bash days/day11/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 11.6 — Repair an impossible scheduling request (20 min)
+
+**Workspace:** `cka-d11-workshop`. Use `kubectl -n cka-d11-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Two replicas cannot schedule because their template requests a nonexistent node and an impossible amount of CPU.
+
+1. Inspect Deployment `lab06-pending` and its FailedScheduling events.
+2. Remove the obsolete nodeSelector `workshop.invalid/node=missing`; do not add that label to a node.
+3. Set CPU request 50m, memory request 32Mi, CPU limit 250m, memory limit 128Mi. Keep 2 nginx:1.27 replicas.
+4. Expose Service `lab06-pending`, create client `lab06-client`, verify HTTP and record the final node placement.
+
+**Pass when:** The obsolete selector is gone, requests and limits are reasonable, both replicas run and the Service is reachable. Save the final inspection report to `answers/day11-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d11-workshop get pods,deploy,svc,job,pvc
+cat answers/day11-lab06.txt
+```
+
+## Exercise 11.7 — Recover an application blocked by its init container (20 min)
+
+**Workspace:** `cka-d11-workshop`. Use `kubectl -n cka-d11-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The application image is correct, but its prerequisite check fails before the main container can start.
+
+1. Inspect Pod `lab07-blocked` and the previous output of its init container `validate`.
+2. Create ConfigMap `lab07-input` with key `STATUS=ready`; mount it in the init container at `/input`.
+3. The busybox init container must validate STATUS and write `validated` to an emptyDir named `work`. Container `app` must read that file and stay running.
+4. Recreate the Pod if its immutable fields need changes. Verify both successful initialization and the running app, and save an inspection report.
+
+**Pass when:** The repaired init container terminates successfully, the main container is Ready and its shared status file reads `validated`. Save the final inspection report to `answers/day11-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d11-workshop get pods,deploy,svc,job,pvc
+cat answers/day11-lab07.txt
+```
+
+## Exercise 11.8 — Repair missing keys and stale application configuration (20 min)
+
+**Workspace:** `cka-d11-workshop`. Use `kubectl -n cka-d11-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An application cannot start because its environment and volume refer to configuration keys that do not exist.
+
+1. Inspect seeded Deployment `lab08-config-app` and ConfigMap `lab08-settings`; preserve their names.
+2. Provide ConfigMap keys `MODE=production` and `index.html=config-repaired`, and Secret `lab08-token` key `TOKEN=recovered-token`.
+3. Run 2 nginx:1.27 replicas. Inject MODE and TOKEN with key references; mount index.html into nginx using a subPath mount. Restart the Deployment after repairing the configuration so the subPath mount is recreated.
+4. Expose Service `lab08-config-app` and create client `lab08-client`; verify the repaired page and runtime MODE.
+
+**Pass when:** Both replicas recover from configuration errors, use key references, and serve `config-repaired` through the Service. Save the final inspection report to `answers/day11-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d11-workshop get pods,deploy,svc,job,pvc
+cat answers/day11-lab08.txt
+```
+
+## Exercise 11.9 — Recover traffic from an incorrect readiness gate (20 min)
+
+**Workspace:** `cka-d11-workshop`. Use `kubectl -n cka-d11-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The containers run but never enter Service endpoints because the health URL and port are wrong.
+
+1. Inspect Deployment `lab09-unready` and Service `lab09-unready`.
+2. Create ConfigMap `lab09-page` containing `health.txt=ready-now`, mount it at `/usr/share/nginx/html/health.txt` using subPath.
+3. Repair the nginx readiness probe to HTTP `/health.txt` port 80, periodSeconds 2. Keep 2 replicas on nginx:1.27.
+4. Create client `lab09-client`, verify the Service serves `/health.txt`, and record the Deployment readiness and Service state.
+
+**Pass when:** Both replicas are Ready, the corrected probe checks the mounted file, and the Service returns `ready-now`. Save the final inspection report to `answers/day11-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d11-workshop get pods,deploy,svc,job,pvc
+cat answers/day11-lab09.txt
+```
+
+## Exercise 11.10 — Recover a workload with a missing claim (20 min)
+
+**Workspace:** `cka-d11-workshop`. Use `kubectl -n cka-d11-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An archive writer is Pending because its requested storage claim has never been created.
+
+1. Diagnose seeded Pod `lab10-archive` and preserve its claim reference `lab10-missing`.
+2. Create the missing PVC with ReadWriteOnce and 100Mi from the default StorageClass.
+3. Provide ConfigMap `lab10-backup` with `record.txt=recovered-record`. Recreate the Pod with init container `restore` copying that file from `/backup` to `/data` on the claim.
+4. Keep a busybox main container running with the claim at `/data`; verify the restored file is readable and save the Pod and claim state.
+
+**Pass when:** The previously missing claim is Bound, the archive Pod is Ready, and its PVC holds `recovered-record`. Save the final inspection report to `answers/day11-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d11-workshop get pods,deploy,svc,job,pvc
+cat answers/day11-lab10.txt
+```
+
+## Exercise 11.11 — Diagnose and repair a crashing process (20 min)
+
+**Workspace:** `cka-d11-workshop`. Use `kubectl -n cka-d11-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A worker repeatedly exits because its startup command and configuration disagree.
+
+1. Inspect seeded Pod `lab11-worker`; use describe and container logs to identify its startup failure.
+2. Create ConfigMap `lab11-worker-config` with `QUEUE=orders` and inject QUEUE through a key reference.
+3. Recreate the busybox Pod with command `sh -c`, validate QUEUE equals orders, write `queue=orders` to `/tmp/worker.status`, and sleep 86400.
+4. Wait for Ready, read the status file inside the worker, and save the inspected Pod state.
+
+**Pass when:** The worker is Ready with the repaired command and ConfigMap reference, and its runtime status is `queue=orders`. Save the final inspection report to `answers/day11-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d11-workshop get pods,deploy,svc,job,pvc
+cat answers/day11-lab11.txt
+```
+
+## Exercise 11.12 — Repair a two-layer Service routing failure (20 min)
+
+**Workspace:** `cka-d11-workshop`. Use `kubectl -n cka-d11-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A healthy-looking Service has no useful backend because both its selector and named target port are wrong.
+
+1. Inspect seeded Deployment `lab12-web` and Service `lab12-web`. Keep the Deployment name, image nginx:1.27 and its 2 replicas.
+2. Label template Pods `app=lab12-web`. Give the web container a named port `http` on 80.
+3. Repair the Service selector and use targetPort `http` with Service port 8080 named `http`.
+4. Create busybox Pod `lab12-client`, verify `http://lab12-web:8080`, then report the Service and ready EndpointSlices.
+
+**Pass when:** The named-port Service selects the correct Ready replicas and returns HTTP successfully on port 8080. Save the final inspection report to `answers/day11-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d11-workshop get pods,deploy,svc,job,pvc
+cat answers/day11-lab12.txt
+```
 
 ---
-
 # Day 12 — Timed Mock Exam B — 100 Points
 
 **Initialize:** From the kit root, `bash days/day12/setup.sh`. **Score:** `bash days/day12/verify.sh`.
@@ -980,9 +2744,149 @@ bash days/day12/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 12.6 — Repair missing keys and stale application configuration (20 min)
+
+**Workspace:** `cka-d12-workshop`. Use `kubectl -n cka-d12-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An application cannot start because its environment and volume refer to configuration keys that do not exist.
+
+1. Inspect seeded Deployment `lab06-config-app` and ConfigMap `lab06-settings`; preserve their names.
+2. Provide ConfigMap keys `MODE=production` and `index.html=config-repaired`, and Secret `lab06-token` key `TOKEN=recovered-token`.
+3. Run 2 nginx:1.27 replicas. Inject MODE and TOKEN with key references; mount index.html into nginx using a subPath mount. Restart the Deployment after repairing the configuration so the subPath mount is recreated.
+4. Expose Service `lab06-config-app` and create client `lab06-client`; verify the repaired page and runtime MODE.
+
+**Pass when:** Both replicas recover from configuration errors, use key references, and serve `config-repaired` through the Service. Save the final inspection report to `answers/day12-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d12-workshop get pods,deploy,svc,job,pvc
+cat answers/day12-lab06.txt
+```
+
+## Exercise 12.7 — Allow DNS and one application egress destination (20 min)
+
+**Workspace:** `cka-d12-workshop`. Use `kubectl -n cka-d12-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An application client may resolve cluster names and contact its API, but must not contact an unrelated web service.
+
+1. Create Deployments and port-80 Services `lab07-api` and `lab07-decoy`, one nginx replica each.
+2. Create busybox Pod `lab07-client` labelled `role=lab07-restricted`.
+3. Create egress-only NetworkPolicy `lab07-egress` selecting that client. Permit UDP/TCP 53 to Pods labelled `k8s-app=kube-dns` in namespace `kube-system`, plus TCP/80 to `app=lab07-api` Pods in this namespace.
+4. Prove the client resolves the API, can fetch its page, and cannot fetch the decoy. Save allowed/blocked outcomes.
+
+**Pass when:** The selected client reaches the API through DNS while HTTP to the healthy decoy is denied. Save the final inspection report to `answers/day12-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d12-workshop get pods,deploy,svc,job,pvc
+cat answers/day12-lab07.txt
+```
+
+## Exercise 12.8 — Give a stateful workload stable identity (20 min)
+
+**Workspace:** `cka-d12-workshop`. Use `kubectl -n cka-d12-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Build a two-member web archive with one persistent claim per ordinal.
+
+1. Create headless Service `lab08-headless` with port 80, selecting `app=lab08-archive`.
+2. Create StatefulSet `lab08-archive`, 2 nginx:1.27 replicas, serviceName `lab08-headless`.
+3. Use volumeClaimTemplate `data`, ReadWriteOnce, 100Mi; mount it at `/usr/share/nginx/html`. In an init container named `seed`, write the Pod hostname into index.html.
+4. Create busybox client `lab08-client`, request `lab08-archive-0.lab08-headless` and `lab08-archive-1.lab08-headless`, and save both responses to prove stable per-Pod routing.
+
+**Pass when:** Both members are Ready with their own claims and each ordinal DNS endpoint returns its own identity. Save the final inspection report to `answers/day12-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d12-workshop get pods,deploy,svc,job,pvc
+cat answers/day12-lab08.txt
+```
+
+## Exercise 12.9 — Run a restricted application with writable scratch space (20 min)
+
+**Workspace:** `cka-d12-workshop`. Use `kubectl -n cka-d12-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Harden an application without breaking its need to write temporary files.
+
+1. Create ServiceAccount `lab09-app` and busybox Pod `lab09-secure` using it with service-account token automount disabled.
+2. Set Pod runAsUser 1000, runAsGroup 3000, fsGroup 2000 and runAsNonRoot true.
+3. For container `app`, disable privilege escalation, set a read-only root filesystem, drop ALL capabilities, and use RuntimeDefault seccomp.
+4. Mount emptyDir `scratch` at `/scratch`. Have the app write `secure-ready` to `/scratch/status` and stay running. Inspect its actual UID and the written file.
+
+**Pass when:** The restricted Pod is Ready, actually runs as UID 1000 and can write its scratch file without a writable root filesystem. Save the final inspection report to `answers/day12-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d12-workshop get pods,deploy,svc,job,pvc
+cat answers/day12-lab09.txt
+```
+
+## Exercise 12.10 — Cut traffic over to a green release (20 min)
+
+**Workspace:** `cka-d12-workshop`. Use `kubectl -n cka-d12-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Run blue and green versions together, validate green, then direct production traffic only to green.
+
+1. Create Deployments `lab10-blue` and `lab10-green`, 1 nginx:1.27 replica each, labelled by their app names.
+2. Give each a ConfigMap-backed index.html: `lab10-blue-content` serves `release=blue`; `lab10-green-content` serves `release=green`.
+3. Create Service `lab10-live` on port 80, targeting only the green Deployment. Keep the blue Deployment healthy for rollback.
+4. Create busybox client `lab10-client`, retrieve the page through `lab10-live`, and record its `release=green` response.
+
+**Pass when:** Both releases remain Ready, the live selector points to green, and its HTTP response is `release=green`. Save the final inspection report to `answers/day12-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d12-workshop get pods,deploy,svc,job,pvc
+cat answers/day12-lab10.txt
+```
+
+## Exercise 12.11 — Protect availability during voluntary disruption (20 min)
+
+**Workspace:** `cka-d12-workshop`. Use `kubectl -n cka-d12-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A frontend needs one safe disruption at a time while three replicas serve requests.
+
+1. Create Deployment `lab11-frontend`, 3 nginx:1.27 replicas, with HTTP readiness `/` port 80.
+2. Expose Service `lab11-frontend` and create PodDisruptionBudget `lab11-budget` selecting only that Deployment.
+3. Set minAvailable to 2. Wait until the PDB observes all 3 healthy replicas and allows exactly one disruption.
+4. Inspect the PDB status and Deployment availability, then save both in a report. Do not drain shared nodes for this exercise.
+
+**Pass when:** All 3 replicas are Ready, the PDB protects at least 2, and it reports one permitted disruption. Save the final inspection report to `answers/day12-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d12-workshop get pods,deploy,svc,job,pvc
+cat answers/day12-lab11.txt
+```
+
+## Exercise 12.12 — Promote an application through a Kustomize overlay (20 min)
+
+**Workspace:** `cka-d12-workshop`. Use `kubectl -n cka-d12-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Create an editable base and a production overlay instead of copying a generated manifest by hand.
+
+1. Create a base under `answers/day12-lab12/base` for Deployment `lab12-app` (nginx:1.26, 1 replica) and its port-80 Service.
+2. Create an overlay under `answers/day12-lab12/prod`. Set namespace `cka-d12-workshop`, change the image to nginx:1.27 and replicas to 2, and apply label `environment=prod` to both resources and Pod templates.
+3. Generate ConfigMap `lab12-settings` using configMapGenerator with `MODE=production`; disable the name suffix hash for this exercise.
+4. Render with kubectl kustomize, apply with kubectl apply -k, and save the rendered YAML as the inspection report. Verify the live Deployment and Service.
+
+**Pass when:** The production overlay files exist, the rendered report includes the required transformations, and the live resources match. Save the final inspection report to `answers/day12-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d12-workshop get pods,deploy,svc,job,pvc
+cat answers/day12-lab12.txt
+```
 
 ---
-
 # Day 13 — Final Speed Drills
 
 **Initialize:** From the kit root, `bash days/day13/setup.sh`. **Score:** `bash days/day13/verify.sh`.
@@ -1059,9 +2963,149 @@ bash days/day13/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 13.6 — Release a configured application (20 min)
+
+**Workspace:** `cka-d13-workshop`. Use `kubectl -n cka-d13-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A small API needs its runtime settings and credentials supplied independently of its image.
+
+1. Create ConfigMap `lab06-settings` with `MODE=production` and `REGION=local`, and Secret `lab06-credentials` with `TOKEN=practice-token`.
+2. Create Deployment `lab06-api` with 2 replicas of `nginx:1.27`. Inject `MODE` and `REGION` from the ConfigMap and `TOKEN` from the Secret using key references.
+3. Set HTTP readiness on `/` port 80. Expose the Deployment with a ClusterIP Service of the same name, port 80 to 80.
+4. Create busybox Pod `lab06-client`, prove the Service answers HTTP, and inspect the injected variables in an API Pod.
+
+**Pass when:** Both API replicas are Ready, their configuration uses the required references, and the Service is reachable from the client. Save the final inspection report to `answers/day13-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d13-workshop get pods,deploy,svc,job,pvc
+cat answers/day13-lab06.txt
+```
+
+## Exercise 13.7 — Repair a two-layer Service routing failure (20 min)
+
+**Workspace:** `cka-d13-workshop`. Use `kubectl -n cka-d13-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A healthy-looking Service has no useful backend because both its selector and named target port are wrong.
+
+1. Inspect seeded Deployment `lab07-web` and Service `lab07-web`. Keep the Deployment name, image nginx:1.27 and its 2 replicas.
+2. Label template Pods `app=lab07-web`. Give the web container a named port `http` on 80.
+3. Repair the Service selector and use targetPort `http` with Service port 8080 named `http`.
+4. Create busybox Pod `lab07-client`, verify `http://lab07-web:8080`, then report the Service and ready EndpointSlices.
+
+**Pass when:** The named-port Service selects the correct Ready replicas and returns HTTP successfully on port 8080. Save the final inspection report to `answers/day13-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d13-workshop get pods,deploy,svc,job,pvc
+cat answers/day13-lab07.txt
+```
+
+## Exercise 13.8 — Run a reproducible batch calculation (20 min)
+
+**Workspace:** `cka-d13-workshop`. Use `kubectl -n cka-d13-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An operations report must be computed from configuration and finish successfully.
+
+1. Create ConfigMap `lab08-input` with `COUNT=7` and mount it at `/input` in Job `lab08-report`.
+2. Use busybox:1.36 to calculate the sum 1 through COUNT and print exactly `total=28` to the Job log.
+3. Set `backoffLimit: 2`, `completions: 1` and Pod `restartPolicy: Never`. The process must terminate after calculation.
+4. Wait for completion, inspect the Job and copy its log into `answers/day13-lab08.txt`.
+
+**Pass when:** The Job is Complete, uses the mounted configuration, and its real log contains `total=28`. Save the final inspection report to `answers/day13-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d13-workshop get pods,deploy,svc,job,pvc
+cat answers/day13-lab08.txt
+```
+
+## Exercise 13.9 — Assemble a read-only projected configuration (20 min)
+
+**Workspace:** `cka-d13-workshop`. Use `kubectl -n cka-d13-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A diagnostic agent needs configuration, a credential and its own identity in one directory.
+
+1. Create ConfigMap `lab09-config` with `APP_ENV=stage` and Secret `lab09-secret` with `API_KEY=practice-key`.
+2. Create busybox Pod `lab09-agent`, labelled `app=lab09-agent`, with projected volume `settings` mounted read-only at `/settings`.
+3. Project the ConfigMap key as `environment`, Secret key as `api-key`, and Downward API metadata.name as `pod-name`.
+4. Verify all three files inside the container and save the environment and Pod name to the report; do not write the credential to the report.
+
+**Pass when:** The agent is Ready, all three projected files contain the correct values, and its mount is read-only. Save the final inspection report to `answers/day13-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d13-workshop get pods,deploy,svc,job,pvc
+cat answers/day13-lab09.txt
+```
+
+## Exercise 13.10 — Place replicas across the worker nodes (20 min)
+
+**Workspace:** `cka-d13-workshop`. Use `kubectl -n cka-d13-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A replicated service must avoid the control plane and survive a single worker outage.
+
+1. Create Deployment `lab10-spread` with 2 nginx:1.27 replicas.
+2. Use required node affinity allowing hostnames `cka-14d-worker` and `cka-14d-worker2`.
+3. Use required Pod anti-affinity on `app=lab10-spread` and topologyKey `kubernetes.io/hostname` so the replicas use different workers.
+4. Expose Service `lab10-spread`, check that both replicas are Ready on different nodes, and save `get pods -o wide` output.
+
+**Pass when:** The two current replicas run on different allowed workers and the evidence records their node placement. Save the final inspection report to `answers/day13-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d13-workshop get pods,deploy,svc,job,pvc
+cat answers/day13-lab10.txt
+```
+
+## Exercise 13.11 — Prepare and gracefully stop a web process (20 min)
+
+**Workspace:** `cka-d13-workshop`. Use `kubectl -n cka-d13-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A web container needs lifecycle hooks, a health gate and time to finish during termination.
+
+1. Create Deployment `lab11-lifecycle`, 2 nginx:1.27 replicas.
+2. Set postStart exec to write `hook-ready` into `/usr/share/nginx/html/health.txt`, and preStop exec to sleep 3 seconds.
+3. Set terminationGracePeriodSeconds 15 and HTTP readiness `/health.txt` on port 80.
+4. Expose Service `lab11-lifecycle`, create busybox client `lab11-client` and verify `/health.txt` returns `hook-ready`.
+
+**Pass when:** Both replicas pass the file-based readiness gate, the lifecycle hooks and grace period match, and the Service serves `hook-ready`. Save the final inspection report to `answers/day13-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d13-workshop get pods,deploy,svc,job,pvc
+cat answers/day13-lab11.txt
+```
+
+## Exercise 13.12 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d13-workshop`. Use `kubectl -n cka-d13-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab12-reader`, Role `lab12-read` and RoleBinding `lab12-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab12-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day13-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d13-workshop get pods,deploy,svc,job,pvc
+cat answers/day13-lab12.txt
+```
 
 ---
-
 # Day 14 — Final Mock Exam — 100 Points
 
 **Initialize:** From the kit root, `bash days/day14/setup.sh`. **Score:** `bash days/day14/verify.sh`.
@@ -1142,9 +3186,149 @@ bash days/day14/verify.sh
 
 Write down any failed steps and repeat them from a clean `setup.sh`.
 
+<!-- MULTI-STEP WORKSHOPS -->
+
+## Exercise 14.6 — Recover a failed rollout without losing service (20 min)
+
+**Workspace:** `cka-d14-workshop`. Use `kubectl -n cka-d14-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A release contains an invalid image. Restore a healthy version and configure a safe update strategy.
+
+1. Diagnose seeded Deployment `lab06-release` and Service `lab06-release`. Its image tag is invalid and its readiness port is wrong.
+2. Run 3 replicas of nginx:1.27 with readiness HTTP `/` on port 80.
+3. Use RollingUpdate with `maxSurge: 1`, `maxUnavailable: 0`, `revisionHistoryLimit: 3` and `minReadySeconds: 2`.
+4. Confirm rollout completion and ready Service endpoints. Test HTTP from `lab06-client` and record the final Deployment state.
+
+**Pass when:** All 3 updated replicas are Ready, both rollout controls are set, and the client reaches the release Service. Save the final inspection report to `answers/day14-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d14-workshop get pods,deploy,svc,job,pvc
+cat answers/day14-lab06.txt
+```
+
+## Exercise 14.7 — Restrict backend traffic to approved clients (20 min)
+
+**Workspace:** `cka-d14-workshop`. Use `kubectl -n cka-d14-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An internal backend must answer approved clients while rejecting unrelated Pods.
+
+1. Create Deployment `lab07-backend`, 2 nginx:1.27 replicas, and Service `lab07-backend` on port 80.
+2. Create busybox Pods `lab07-trusted` and `lab07-outsider`. Label only the trusted one `access=lab07-approved`.
+3. Create NetworkPolicy `lab07-backend-ingress` selecting only `app=lab07-backend`. Permit ingress TCP/80 from Pods with `access=lab07-approved` in this namespace.
+4. Verify that trusted HTTP succeeds and outsider HTTP times out; save both outcomes. Leave other exercises unaffected.
+
+**Pass when:** Both backend replicas are Ready, trusted HTTP works, and the healthy outsider cannot reach the existing Service. Save the final inspection report to `answers/day14-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d14-workshop get pods,deploy,svc,job,pvc
+cat answers/day14-lab07.txt
+```
+
+## Exercise 14.8 — Give a stateful workload stable identity (20 min)
+
+**Workspace:** `cka-d14-workshop`. Use `kubectl -n cka-d14-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Build a two-member web archive with one persistent claim per ordinal.
+
+1. Create headless Service `lab08-headless` with port 80, selecting `app=lab08-archive`.
+2. Create StatefulSet `lab08-archive`, 2 nginx:1.27 replicas, serviceName `lab08-headless`.
+3. Use volumeClaimTemplate `data`, ReadWriteOnce, 100Mi; mount it at `/usr/share/nginx/html`. In an init container named `seed`, write the Pod hostname into index.html.
+4. Create busybox client `lab08-client`, request `lab08-archive-0.lab08-headless` and `lab08-archive-1.lab08-headless`, and save both responses to prove stable per-Pod routing.
+
+**Pass when:** Both members are Ready with their own claims and each ordinal DNS endpoint returns its own identity. Save the final inspection report to `answers/day14-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d14-workshop get pods,deploy,svc,job,pvc
+cat answers/day14-lab08.txt
+```
+
+## Exercise 14.9 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d14-workshop`. Use `kubectl -n cka-d14-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab09-reader`, Role `lab09-read` and RoleBinding `lab09-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab09-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day14-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d14-workshop get pods,deploy,svc,job,pvc
+cat answers/day14-lab09.txt
+```
+
+## Exercise 14.10 — Run a restricted application with writable scratch space (20 min)
+
+**Workspace:** `cka-d14-workshop`. Use `kubectl -n cka-d14-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Harden an application without breaking its need to write temporary files.
+
+1. Create ServiceAccount `lab10-app` and busybox Pod `lab10-secure` using it with service-account token automount disabled.
+2. Set Pod runAsUser 1000, runAsGroup 3000, fsGroup 2000 and runAsNonRoot true.
+3. For container `app`, disable privilege escalation, set a read-only root filesystem, drop ALL capabilities, and use RuntimeDefault seccomp.
+4. Mount emptyDir `scratch` at `/scratch`. Have the app write `secure-ready` to `/scratch/status` and stay running. Inspect its actual UID and the written file.
+
+**Pass when:** The restricted Pod is Ready, actually runs as UID 1000 and can write its scratch file without a writable root filesystem. Save the final inspection report to `answers/day14-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d14-workshop get pods,deploy,svc,job,pvc
+cat answers/day14-lab10.txt
+```
+
+## Exercise 14.11 — Persist and serve a generated page (20 min)
+
+**Workspace:** `cka-d14-workshop`. Use `kubectl -n cka-d14-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An initialization step must place data on persistent storage before a web process serves it.
+
+1. Create PVC `lab11-data`, ReadWriteOnce, 100Mi, using the default StorageClass.
+2. Create Pod `lab11-writer` with init container `seed` (busybox:1.36) writing `persistent-order-42` into `/data/index.html` on this claim.
+3. Run nginx:1.27 container `web` mounting the claim at `/usr/share/nginx/html`. Set Pod label app to its name.
+4. Expose Service `lab11-writer`, create client `lab11-client`, fetch the persisted page through the Service and record the response.
+
+**Pass when:** The PVC is Bound, the initialized web Pod is Ready, and its Service serves the page from the claim. Save the final inspection report to `answers/day14-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d14-workshop get pods,deploy,svc,job,pvc
+cat answers/day14-lab11.txt
+```
+
+## Exercise 14.12 — Promote an application through a Kustomize overlay (20 min)
+
+**Workspace:** `cka-d14-workshop`. Use `kubectl -n cka-d14-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Create an editable base and a production overlay instead of copying a generated manifest by hand.
+
+1. Create a base under `answers/day14-lab12/base` for Deployment `lab12-app` (nginx:1.26, 1 replica) and its port-80 Service.
+2. Create an overlay under `answers/day14-lab12/prod`. Set namespace `cka-d14-workshop`, change the image to nginx:1.27 and replicas to 2, and apply label `environment=prod` to both resources and Pod templates.
+3. Generate ConfigMap `lab12-settings` using configMapGenerator with `MODE=production`; disable the name suffix hash for this exercise.
+4. Render with kubectl kustomize, apply with kubectl apply -k, and save the rendered YAML as the inspection report. Verify the live Deployment and Service.
+
+**Pass when:** The production overlay files exist, the rendered report includes the required transformations, and the live resources match. Save the final inspection report to `answers/day14-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d14-workshop get pods,deploy,svc,job,pvc
+cat answers/day14-lab12.txt
+```
 
 ---
-
 # Day 15 — etcd Backup & Restore, Certificates, Static Pods [TOPIC LAB]
 
 **Initialize:** From the kit root, `bash days/day15/setup.sh`. **Score:** `bash days/day15/verify.sh`.
@@ -1223,8 +3407,149 @@ Run:
 bash days/day15/verify.sh
 ```
 
----
+<!-- MULTI-STEP WORKSHOPS -->
 
+## Exercise 15.6 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d15-workshop`. Use `kubectl -n cka-d15-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab06-reader`, Role `lab06-read` and RoleBinding `lab06-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab06-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day15-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d15-workshop get pods,deploy,svc,job,pvc
+cat answers/day15-lab06.txt
+```
+
+## Exercise 15.7 — Assemble a read-only projected configuration (20 min)
+
+**Workspace:** `cka-d15-workshop`. Use `kubectl -n cka-d15-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A diagnostic agent needs configuration, a credential and its own identity in one directory.
+
+1. Create ConfigMap `lab07-config` with `APP_ENV=stage` and Secret `lab07-secret` with `API_KEY=practice-key`.
+2. Create busybox Pod `lab07-agent`, labelled `app=lab07-agent`, with projected volume `settings` mounted read-only at `/settings`.
+3. Project the ConfigMap key as `environment`, Secret key as `api-key`, and Downward API metadata.name as `pod-name`.
+4. Verify all three files inside the container and save the environment and Pod name to the report; do not write the credential to the report.
+
+**Pass when:** The agent is Ready, all three projected files contain the correct values, and its mount is read-only. Save the final inspection report to `answers/day15-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d15-workshop get pods,deploy,svc,job,pvc
+cat answers/day15-lab07.txt
+```
+
+## Exercise 15.8 — Run a restricted application with writable scratch space (20 min)
+
+**Workspace:** `cka-d15-workshop`. Use `kubectl -n cka-d15-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Harden an application without breaking its need to write temporary files.
+
+1. Create ServiceAccount `lab08-app` and busybox Pod `lab08-secure` using it with service-account token automount disabled.
+2. Set Pod runAsUser 1000, runAsGroup 3000, fsGroup 2000 and runAsNonRoot true.
+3. For container `app`, disable privilege escalation, set a read-only root filesystem, drop ALL capabilities, and use RuntimeDefault seccomp.
+4. Mount emptyDir `scratch` at `/scratch`. Have the app write `secure-ready` to `/scratch/status` and stay running. Inspect its actual UID and the written file.
+
+**Pass when:** The restricted Pod is Ready, actually runs as UID 1000 and can write its scratch file without a writable root filesystem. Save the final inspection report to `answers/day15-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d15-workshop get pods,deploy,svc,job,pvc
+cat answers/day15-lab08.txt
+```
+
+## Exercise 15.9 — Place replicas across the worker nodes (20 min)
+
+**Workspace:** `cka-d15-workshop`. Use `kubectl -n cka-d15-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A replicated service must avoid the control plane and survive a single worker outage.
+
+1. Create Deployment `lab09-spread` with 2 nginx:1.27 replicas.
+2. Use required node affinity allowing hostnames `cka-14d-worker` and `cka-14d-worker2`.
+3. Use required Pod anti-affinity on `app=lab09-spread` and topologyKey `kubernetes.io/hostname` so the replicas use different workers.
+4. Expose Service `lab09-spread`, check that both replicas are Ready on different nodes, and save `get pods -o wide` output.
+
+**Pass when:** The two current replicas run on different allowed workers and the evidence records their node placement. Save the final inspection report to `answers/day15-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d15-workshop get pods,deploy,svc,job,pvc
+cat answers/day15-lab09.txt
+```
+
+## Exercise 15.10 — Give a stateful workload stable identity (20 min)
+
+**Workspace:** `cka-d15-workshop`. Use `kubectl -n cka-d15-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Build a two-member web archive with one persistent claim per ordinal.
+
+1. Create headless Service `lab10-headless` with port 80, selecting `app=lab10-archive`.
+2. Create StatefulSet `lab10-archive`, 2 nginx:1.27 replicas, serviceName `lab10-headless`.
+3. Use volumeClaimTemplate `data`, ReadWriteOnce, 100Mi; mount it at `/usr/share/nginx/html`. In an init container named `seed`, write the Pod hostname into index.html.
+4. Create busybox client `lab10-client`, request `lab10-archive-0.lab10-headless` and `lab10-archive-1.lab10-headless`, and save both responses to prove stable per-Pod routing.
+
+**Pass when:** Both members are Ready with their own claims and each ordinal DNS endpoint returns its own identity. Save the final inspection report to `answers/day15-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d15-workshop get pods,deploy,svc,job,pvc
+cat answers/day15-lab10.txt
+```
+
+## Exercise 15.11 — Protect availability during voluntary disruption (20 min)
+
+**Workspace:** `cka-d15-workshop`. Use `kubectl -n cka-d15-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A frontend needs one safe disruption at a time while three replicas serve requests.
+
+1. Create Deployment `lab11-frontend`, 3 nginx:1.27 replicas, with HTTP readiness `/` port 80.
+2. Expose Service `lab11-frontend` and create PodDisruptionBudget `lab11-budget` selecting only that Deployment.
+3. Set minAvailable to 2. Wait until the PDB observes all 3 healthy replicas and allows exactly one disruption.
+4. Inspect the PDB status and Deployment availability, then save both in a report. Do not drain shared nodes for this exercise.
+
+**Pass when:** All 3 replicas are Ready, the PDB protects at least 2, and it reports one permitted disruption. Save the final inspection report to `answers/day15-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d15-workshop get pods,deploy,svc,job,pvc
+cat answers/day15-lab11.txt
+```
+
+## Exercise 15.12 — Schedule and test a maintenance job (20 min)
+
+**Workspace:** `cka-d15-workshop`. Use `kubectl -n cka-d15-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Prepare a periodic maintenance task and prove it can run without waiting for the next schedule.
+
+1. Create ConfigMap `lab12-config` with `MESSAGE=maintenance-ok`.
+2. Create CronJob `lab12-maintenance`, schedule `*/15 * * * *`, `concurrencyPolicy: Forbid`, `suspend: true`, successful history 2, failed history 1.
+3. Its busybox container must read MESSAGE through a ConfigMap key reference, print it and exit; use restartPolicy Never.
+4. Create one-off Job `lab12-once` from that CronJob, wait until it is Complete, and save its logs in the evidence file. Leave the CronJob suspended so practice does not accumulate background Jobs.
+
+**Pass when:** The suspended CronJob has the required scheduling settings and the one-off Job completes with `maintenance-ok` in its log. Save the final inspection report to `answers/day15-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d15-workshop get pods,deploy,svc,job,pvc
+cat answers/day15-lab12.txt
+```
+
+---
 # Day 16 — Scheduling, Quotas & Autoscaling [TOPIC LAB]
 
 **Initialize:** From the kit root, `bash days/day16/setup.sh`. **Score:** `bash days/day16/verify.sh`.
@@ -1299,8 +3624,149 @@ Run:
 bash days/day16/verify.sh
 ```
 
----
+<!-- MULTI-STEP WORKSHOPS -->
 
+## Exercise 16.6 — Constrain storage and configuration object growth (20 min)
+
+**Workspace:** `cka-d16-workshop`. Use `kubectl -n cka-d16-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A team can accidentally create too many claims and configuration objects. Set scoped object budgets without restricting other workshop Pods.
+
+1. Create ResourceQuota `lab06-budget` with hard limits `count/configmaps=30`, `count/secrets=30`, `persistentvolumeclaims=20`.
+2. Create ConfigMap `lab06-settings` with `MODE=bounded`, Secret `lab06-key` with `KEY=budget-key`, and PVC `lab06-data` (100Mi, ReadWriteOnce).
+3. Create busybox Pod `lab06-consumer`, inject MODE from the ConfigMap, mount the Secret read-only at `/key` and mount the PVC at `/data`.
+4. Write the runtime MODE to `/data/mode.txt`. Verify it reads `bounded`, the claim binds, and the quota status reports its object usage.
+
+**Pass when:** The quota exists with the specified object budgets, its consumer is Ready, and the mounted claim contains the configured mode. Save the final inspection report to `answers/day16-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d16-workshop get pods,deploy,svc,job,pvc
+cat answers/day16-lab06.txt
+```
+
+## Exercise 16.7 — Separate startup, readiness and liveness (20 min)
+
+**Workspace:** `cka-d16-workshop`. Use `kubectl -n cka-d16-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A web service needs three independent health gates and predictable resource use.
+
+1. Create Deployment `lab07-health`, 2 nginx:1.27 replicas.
+2. Set startupProbe, readinessProbe and livenessProbe to HTTP `/` on port 80. Set startup failureThreshold 30 and periodSeconds 2.
+3. Set CPU request 50m, memory request 32Mi, CPU limit 250m, memory limit 128Mi. Use a named container port `http` at 80.
+4. Expose Service `lab07-health` using targetPort `http`; create client `lab07-client` and verify HTTP through the named-port Service.
+
+**Pass when:** Both replicas are Ready, all three probes and resources are configured, and the named-port Service returns HTTP successfully. Save the final inspection report to `answers/day16-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d16-workshop get pods,deploy,svc,job,pvc
+cat answers/day16-lab07.txt
+```
+
+## Exercise 16.8 — Place replicas across the worker nodes (20 min)
+
+**Workspace:** `cka-d16-workshop`. Use `kubectl -n cka-d16-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A replicated service must avoid the control plane and survive a single worker outage.
+
+1. Create Deployment `lab08-spread` with 2 nginx:1.27 replicas.
+2. Use required node affinity allowing hostnames `cka-14d-worker` and `cka-14d-worker2`.
+3. Use required Pod anti-affinity on `app=lab08-spread` and topologyKey `kubernetes.io/hostname` so the replicas use different workers.
+4. Expose Service `lab08-spread`, check that both replicas are Ready on different nodes, and save `get pods -o wide` output.
+
+**Pass when:** The two current replicas run on different allowed workers and the evidence records their node placement. Save the final inspection report to `answers/day16-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d16-workshop get pods,deploy,svc,job,pvc
+cat answers/day16-lab08.txt
+```
+
+## Exercise 16.9 — Protect availability during voluntary disruption (20 min)
+
+**Workspace:** `cka-d16-workshop`. Use `kubectl -n cka-d16-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A frontend needs one safe disruption at a time while three replicas serve requests.
+
+1. Create Deployment `lab09-frontend`, 3 nginx:1.27 replicas, with HTTP readiness `/` port 80.
+2. Expose Service `lab09-frontend` and create PodDisruptionBudget `lab09-budget` selecting only that Deployment.
+3. Set minAvailable to 2. Wait until the PDB observes all 3 healthy replicas and allows exactly one disruption.
+4. Inspect the PDB status and Deployment availability, then save both in a report. Do not drain shared nodes for this exercise.
+
+**Pass when:** All 3 replicas are Ready, the PDB protects at least 2, and it reports one permitted disruption. Save the final inspection report to `answers/day16-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d16-workshop get pods,deploy,svc,job,pvc
+cat answers/day16-lab09.txt
+```
+
+## Exercise 16.10 — Run a reproducible batch calculation (20 min)
+
+**Workspace:** `cka-d16-workshop`. Use `kubectl -n cka-d16-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An operations report must be computed from configuration and finish successfully.
+
+1. Create ConfigMap `lab10-input` with `COUNT=7` and mount it at `/input` in Job `lab10-report`.
+2. Use busybox:1.36 to calculate the sum 1 through COUNT and print exactly `total=28` to the Job log.
+3. Set `backoffLimit: 2`, `completions: 1` and Pod `restartPolicy: Never`. The process must terminate after calculation.
+4. Wait for completion, inspect the Job and copy its log into `answers/day16-lab10.txt`.
+
+**Pass when:** The Job is Complete, uses the mounted configuration, and its real log contains `total=28`. Save the final inspection report to `answers/day16-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d16-workshop get pods,deploy,svc,job,pvc
+cat answers/day16-lab10.txt
+```
+
+## Exercise 16.11 — Release a configured application (20 min)
+
+**Workspace:** `cka-d16-workshop`. Use `kubectl -n cka-d16-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A small API needs its runtime settings and credentials supplied independently of its image.
+
+1. Create ConfigMap `lab11-settings` with `MODE=production` and `REGION=local`, and Secret `lab11-credentials` with `TOKEN=practice-token`.
+2. Create Deployment `lab11-api` with 2 replicas of `nginx:1.27`. Inject `MODE` and `REGION` from the ConfigMap and `TOKEN` from the Secret using key references.
+3. Set HTTP readiness on `/` port 80. Expose the Deployment with a ClusterIP Service of the same name, port 80 to 80.
+4. Create busybox Pod `lab11-client`, prove the Service answers HTTP, and inspect the injected variables in an API Pod.
+
+**Pass when:** Both API replicas are Ready, their configuration uses the required references, and the Service is reachable from the client. Save the final inspection report to `answers/day16-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d16-workshop get pods,deploy,svc,job,pvc
+cat answers/day16-lab11.txt
+```
+
+## Exercise 16.12 — Prepare and gracefully stop a web process (20 min)
+
+**Workspace:** `cka-d16-workshop`. Use `kubectl -n cka-d16-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A web container needs lifecycle hooks, a health gate and time to finish during termination.
+
+1. Create Deployment `lab12-lifecycle`, 2 nginx:1.27 replicas.
+2. Set postStart exec to write `hook-ready` into `/usr/share/nginx/html/health.txt`, and preStop exec to sleep 3 seconds.
+3. Set terminationGracePeriodSeconds 15 and HTTP readiness `/health.txt` on port 80.
+4. Expose Service `lab12-lifecycle`, create busybox client `lab12-client` and verify `/health.txt` returns `hook-ready`.
+
+**Pass when:** Both replicas pass the file-based readiness gate, the lifecycle hooks and grace period match, and the Service serves `hook-ready`. Save the final inspection report to `answers/day16-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d16-workshop get pods,deploy,svc,job,pvc
+cat answers/day16-lab12.txt
+```
+
+---
 # Day 17 — Pod Design, Security Context & StatefulSets [TOPIC LAB]
 
 **Initialize:** From the kit root, `bash days/day17/setup.sh`. **Score:** `bash days/day17/verify.sh`.
@@ -1375,8 +3841,149 @@ Run:
 bash days/day17/verify.sh
 ```
 
----
+<!-- MULTI-STEP WORKSHOPS -->
 
+## Exercise 17.6 — Build content before serving traffic (20 min)
+
+**Workspace:** `cka-d17-workshop`. Use `kubectl -n cka-d17-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The web container must start only after its content has been assembled.
+
+1. Create ConfigMap `lab06-source` with key `index.html` containing `workshop-ready`.
+2. Create Pod `lab06-site` with an init container `prepare` (busybox:1.36) that copies the source into a shared emptyDir named `content`.
+3. Run container `web` (nginx:1.27), mounting the shared directory at `/usr/share/nginx/html`. Mount the ConfigMap into the init container at `/source`.
+4. Label the Pod `app=lab06-site`, expose it through Service `lab06-site`, and use client Pod `lab06-client` to fetch the prepared page.
+
+**Pass when:** The init container succeeds, nginx is Ready, and the client receives exactly `workshop-ready`. Save the final inspection report to `answers/day17-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d17-workshop get pods,deploy,svc,job,pvc
+cat answers/day17-lab06.txt
+```
+
+## Exercise 17.7 — Collect application logs through a sidecar (20 min)
+
+**Workspace:** `cka-d17-workshop`. Use `kubectl -n cka-d17-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An app writes only to a file. Make its output available through standard container logging.
+
+1. Create Pod `lab07-logs` with shared emptyDir `logs`.
+2. Container `writer` (busybox:1.36) must append `order-accepted` to `/logs/app.log` every 2 seconds.
+3. Container `collector` (busybox:1.36) must stream that file with tail to its own standard output. Mount the same volume at `/logs` in both containers.
+4. Keep both containers running, select the collector explicitly when reading logs, and save at least one collected line to the evidence file.
+
+**Pass when:** Both containers are Ready, share their volume, and the collector actually logs `order-accepted`. Save the final inspection report to `answers/day17-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d17-workshop get pods,deploy,svc,job,pvc
+cat answers/day17-lab07.txt
+```
+
+## Exercise 17.8 — Run a restricted application with writable scratch space (20 min)
+
+**Workspace:** `cka-d17-workshop`. Use `kubectl -n cka-d17-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Harden an application without breaking its need to write temporary files.
+
+1. Create ServiceAccount `lab08-app` and busybox Pod `lab08-secure` using it with service-account token automount disabled.
+2. Set Pod runAsUser 1000, runAsGroup 3000, fsGroup 2000 and runAsNonRoot true.
+3. For container `app`, disable privilege escalation, set a read-only root filesystem, drop ALL capabilities, and use RuntimeDefault seccomp.
+4. Mount emptyDir `scratch` at `/scratch`. Have the app write `secure-ready` to `/scratch/status` and stay running. Inspect its actual UID and the written file.
+
+**Pass when:** The restricted Pod is Ready, actually runs as UID 1000 and can write its scratch file without a writable root filesystem. Save the final inspection report to `answers/day17-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d17-workshop get pods,deploy,svc,job,pvc
+cat answers/day17-lab08.txt
+```
+
+## Exercise 17.9 — Assemble a read-only projected configuration (20 min)
+
+**Workspace:** `cka-d17-workshop`. Use `kubectl -n cka-d17-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A diagnostic agent needs configuration, a credential and its own identity in one directory.
+
+1. Create ConfigMap `lab09-config` with `APP_ENV=stage` and Secret `lab09-secret` with `API_KEY=practice-key`.
+2. Create busybox Pod `lab09-agent`, labelled `app=lab09-agent`, with projected volume `settings` mounted read-only at `/settings`.
+3. Project the ConfigMap key as `environment`, Secret key as `api-key`, and Downward API metadata.name as `pod-name`.
+4. Verify all three files inside the container and save the environment and Pod name to the report; do not write the credential to the report.
+
+**Pass when:** The agent is Ready, all three projected files contain the correct values, and its mount is read-only. Save the final inspection report to `answers/day17-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d17-workshop get pods,deploy,svc,job,pvc
+cat answers/day17-lab09.txt
+```
+
+## Exercise 17.10 — Give a stateful workload stable identity (20 min)
+
+**Workspace:** `cka-d17-workshop`. Use `kubectl -n cka-d17-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Build a two-member web archive with one persistent claim per ordinal.
+
+1. Create headless Service `lab10-headless` with port 80, selecting `app=lab10-archive`.
+2. Create StatefulSet `lab10-archive`, 2 nginx:1.27 replicas, serviceName `lab10-headless`.
+3. Use volumeClaimTemplate `data`, ReadWriteOnce, 100Mi; mount it at `/usr/share/nginx/html`. In an init container named `seed`, write the Pod hostname into index.html.
+4. Create busybox client `lab10-client`, request `lab10-archive-0.lab10-headless` and `lab10-archive-1.lab10-headless`, and save both responses to prove stable per-Pod routing.
+
+**Pass when:** Both members are Ready with their own claims and each ordinal DNS endpoint returns its own identity. Save the final inspection report to `answers/day17-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d17-workshop get pods,deploy,svc,job,pvc
+cat answers/day17-lab10.txt
+```
+
+## Exercise 17.11 — Prepare and gracefully stop a web process (20 min)
+
+**Workspace:** `cka-d17-workshop`. Use `kubectl -n cka-d17-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A web container needs lifecycle hooks, a health gate and time to finish during termination.
+
+1. Create Deployment `lab11-lifecycle`, 2 nginx:1.27 replicas.
+2. Set postStart exec to write `hook-ready` into `/usr/share/nginx/html/health.txt`, and preStop exec to sleep 3 seconds.
+3. Set terminationGracePeriodSeconds 15 and HTTP readiness `/health.txt` on port 80.
+4. Expose Service `lab11-lifecycle`, create busybox client `lab11-client` and verify `/health.txt` returns `hook-ready`.
+
+**Pass when:** Both replicas pass the file-based readiness gate, the lifecycle hooks and grace period match, and the Service serves `hook-ready`. Save the final inspection report to `answers/day17-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d17-workshop get pods,deploy,svc,job,pvc
+cat answers/day17-lab11.txt
+```
+
+## Exercise 17.12 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d17-workshop`. Use `kubectl -n cka-d17-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab12-reader`, Role `lab12-read` and RoleBinding `lab12-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab12-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day17-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d17-workshop get pods,deploy,svc,job,pvc
+cat answers/day17-lab12.txt
+```
+
+---
 # Day 18 — Advanced Networking: Default Deny, Egress, Namespaces, Endpoints [TOPIC LAB]
 
 **Initialize:** From the kit root, `bash days/day18/setup.sh`. **Score:** `bash days/day18/verify.sh`.
@@ -1451,8 +4058,149 @@ Run:
 bash days/day18/verify.sh
 ```
 
----
+<!-- MULTI-STEP WORKSHOPS -->
 
+## Exercise 18.6 — Restrict backend traffic to approved clients (20 min)
+
+**Workspace:** `cka-d18-workshop`. Use `kubectl -n cka-d18-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An internal backend must answer approved clients while rejecting unrelated Pods.
+
+1. Create Deployment `lab06-backend`, 2 nginx:1.27 replicas, and Service `lab06-backend` on port 80.
+2. Create busybox Pods `lab06-trusted` and `lab06-outsider`. Label only the trusted one `access=lab06-approved`.
+3. Create NetworkPolicy `lab06-backend-ingress` selecting only `app=lab06-backend`. Permit ingress TCP/80 from Pods with `access=lab06-approved` in this namespace.
+4. Verify that trusted HTTP succeeds and outsider HTTP times out; save both outcomes. Leave other exercises unaffected.
+
+**Pass when:** Both backend replicas are Ready, trusted HTTP works, and the healthy outsider cannot reach the existing Service. Save the final inspection report to `answers/day18-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d18-workshop get pods,deploy,svc,job,pvc
+cat answers/day18-lab06.txt
+```
+
+## Exercise 18.7 — Allow DNS and one application egress destination (20 min)
+
+**Workspace:** `cka-d18-workshop`. Use `kubectl -n cka-d18-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An application client may resolve cluster names and contact its API, but must not contact an unrelated web service.
+
+1. Create Deployments and port-80 Services `lab07-api` and `lab07-decoy`, one nginx replica each.
+2. Create busybox Pod `lab07-client` labelled `role=lab07-restricted`.
+3. Create egress-only NetworkPolicy `lab07-egress` selecting that client. Permit UDP/TCP 53 to Pods labelled `k8s-app=kube-dns` in namespace `kube-system`, plus TCP/80 to `app=lab07-api` Pods in this namespace.
+4. Prove the client resolves the API, can fetch its page, and cannot fetch the decoy. Save allowed/blocked outcomes.
+
+**Pass when:** The selected client reaches the API through DNS while HTTP to the healthy decoy is denied. Save the final inspection report to `answers/day18-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d18-workshop get pods,deploy,svc,job,pvc
+cat answers/day18-lab07.txt
+```
+
+## Exercise 18.8 — Repair a two-layer Service routing failure (20 min)
+
+**Workspace:** `cka-d18-workshop`. Use `kubectl -n cka-d18-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A healthy-looking Service has no useful backend because both its selector and named target port are wrong.
+
+1. Inspect seeded Deployment `lab08-web` and Service `lab08-web`. Keep the Deployment name, image nginx:1.27 and its 2 replicas.
+2. Label template Pods `app=lab08-web`. Give the web container a named port `http` on 80.
+3. Repair the Service selector and use targetPort `http` with Service port 8080 named `http`.
+4. Create busybox Pod `lab08-client`, verify `http://lab08-web:8080`, then report the Service and ready EndpointSlices.
+
+**Pass when:** The named-port Service selects the correct Ready replicas and returns HTTP successfully on port 8080. Save the final inspection report to `answers/day18-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d18-workshop get pods,deploy,svc,job,pvc
+cat answers/day18-lab08.txt
+```
+
+## Exercise 18.9 — Cut traffic over to a green release (20 min)
+
+**Workspace:** `cka-d18-workshop`. Use `kubectl -n cka-d18-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Run blue and green versions together, validate green, then direct production traffic only to green.
+
+1. Create Deployments `lab09-blue` and `lab09-green`, 1 nginx:1.27 replica each, labelled by their app names.
+2. Give each a ConfigMap-backed index.html: `lab09-blue-content` serves `release=blue`; `lab09-green-content` serves `release=green`.
+3. Create Service `lab09-live` on port 80, targeting only the green Deployment. Keep the blue Deployment healthy for rollback.
+4. Create busybox client `lab09-client`, retrieve the page through `lab09-live`, and record its `release=green` response.
+
+**Pass when:** Both releases remain Ready, the live selector points to green, and its HTTP response is `release=green`. Save the final inspection report to `answers/day18-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d18-workshop get pods,deploy,svc,job,pvc
+cat answers/day18-lab09.txt
+```
+
+## Exercise 18.10 — Give a stateful workload stable identity (20 min)
+
+**Workspace:** `cka-d18-workshop`. Use `kubectl -n cka-d18-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Build a two-member web archive with one persistent claim per ordinal.
+
+1. Create headless Service `lab10-headless` with port 80, selecting `app=lab10-archive`.
+2. Create StatefulSet `lab10-archive`, 2 nginx:1.27 replicas, serviceName `lab10-headless`.
+3. Use volumeClaimTemplate `data`, ReadWriteOnce, 100Mi; mount it at `/usr/share/nginx/html`. In an init container named `seed`, write the Pod hostname into index.html.
+4. Create busybox client `lab10-client`, request `lab10-archive-0.lab10-headless` and `lab10-archive-1.lab10-headless`, and save both responses to prove stable per-Pod routing.
+
+**Pass when:** Both members are Ready with their own claims and each ordinal DNS endpoint returns its own identity. Save the final inspection report to `answers/day18-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d18-workshop get pods,deploy,svc,job,pvc
+cat answers/day18-lab10.txt
+```
+
+## Exercise 18.11 — Release a configured application (20 min)
+
+**Workspace:** `cka-d18-workshop`. Use `kubectl -n cka-d18-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A small API needs its runtime settings and credentials supplied independently of its image.
+
+1. Create ConfigMap `lab11-settings` with `MODE=production` and `REGION=local`, and Secret `lab11-credentials` with `TOKEN=practice-token`.
+2. Create Deployment `lab11-api` with 2 replicas of `nginx:1.27`. Inject `MODE` and `REGION` from the ConfigMap and `TOKEN` from the Secret using key references.
+3. Set HTTP readiness on `/` port 80. Expose the Deployment with a ClusterIP Service of the same name, port 80 to 80.
+4. Create busybox Pod `lab11-client`, prove the Service answers HTTP, and inspect the injected variables in an API Pod.
+
+**Pass when:** Both API replicas are Ready, their configuration uses the required references, and the Service is reachable from the client. Save the final inspection report to `answers/day18-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d18-workshop get pods,deploy,svc,job,pvc
+cat answers/day18-lab11.txt
+```
+
+## Exercise 18.12 — Separate startup, readiness and liveness (20 min)
+
+**Workspace:** `cka-d18-workshop`. Use `kubectl -n cka-d18-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A web service needs three independent health gates and predictable resource use.
+
+1. Create Deployment `lab12-health`, 2 nginx:1.27 replicas.
+2. Set startupProbe, readinessProbe and livenessProbe to HTTP `/` on port 80. Set startup failureThreshold 30 and periodSeconds 2.
+3. Set CPU request 50m, memory request 32Mi, CPU limit 250m, memory limit 128Mi. Use a named container port `http` at 80.
+4. Expose Service `lab12-health` using targetPort `http`; create client `lab12-client` and verify HTTP through the named-port Service.
+
+**Pass when:** Both replicas are Ready, all three probes and resources are configured, and the named-port Service returns HTTP successfully. Save the final inspection report to `answers/day18-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d18-workshop get pods,deploy,svc,job,pvc
+cat answers/day18-lab12.txt
+```
+
+---
 # Day 19 — Troubleshooting II: Logs, Config Errors, Pending Pods, Metrics [TOPIC LAB]
 
 **Initialize:** From the kit root, `bash days/day19/setup.sh`. **Score:** `bash days/day19/verify.sh`.
@@ -1527,8 +4275,149 @@ Run:
 bash days/day19/verify.sh
 ```
 
----
+<!-- MULTI-STEP WORKSHOPS -->
 
+## Exercise 19.6 — Diagnose and repair a crashing process (20 min)
+
+**Workspace:** `cka-d19-workshop`. Use `kubectl -n cka-d19-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A worker repeatedly exits because its startup command and configuration disagree.
+
+1. Inspect seeded Pod `lab06-worker`; use describe and container logs to identify its startup failure.
+2. Create ConfigMap `lab06-worker-config` with `QUEUE=orders` and inject QUEUE through a key reference.
+3. Recreate the busybox Pod with command `sh -c`, validate QUEUE equals orders, write `queue=orders` to `/tmp/worker.status`, and sleep 86400.
+4. Wait for Ready, read the status file inside the worker, and save the inspected Pod state.
+
+**Pass when:** The worker is Ready with the repaired command and ConfigMap reference, and its runtime status is `queue=orders`. Save the final inspection report to `answers/day19-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d19-workshop get pods,deploy,svc,job,pvc
+cat answers/day19-lab06.txt
+```
+
+## Exercise 19.7 — Repair missing keys and stale application configuration (20 min)
+
+**Workspace:** `cka-d19-workshop`. Use `kubectl -n cka-d19-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An application cannot start because its environment and volume refer to configuration keys that do not exist.
+
+1. Inspect seeded Deployment `lab07-config-app` and ConfigMap `lab07-settings`; preserve their names.
+2. Provide ConfigMap keys `MODE=production` and `index.html=config-repaired`, and Secret `lab07-token` key `TOKEN=recovered-token`.
+3. Run 2 nginx:1.27 replicas. Inject MODE and TOKEN with key references; mount index.html into nginx using a subPath mount. Restart the Deployment after repairing the configuration so the subPath mount is recreated.
+4. Expose Service `lab07-config-app` and create client `lab07-client`; verify the repaired page and runtime MODE.
+
+**Pass when:** Both replicas recover from configuration errors, use key references, and serve `config-repaired` through the Service. Save the final inspection report to `answers/day19-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d19-workshop get pods,deploy,svc,job,pvc
+cat answers/day19-lab07.txt
+```
+
+## Exercise 19.8 — Recover a workload with a missing claim (20 min)
+
+**Workspace:** `cka-d19-workshop`. Use `kubectl -n cka-d19-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An archive writer is Pending because its requested storage claim has never been created.
+
+1. Diagnose seeded Pod `lab08-archive` and preserve its claim reference `lab08-missing`.
+2. Create the missing PVC with ReadWriteOnce and 100Mi from the default StorageClass.
+3. Provide ConfigMap `lab08-backup` with `record.txt=recovered-record`. Recreate the Pod with init container `restore` copying that file from `/backup` to `/data` on the claim.
+4. Keep a busybox main container running with the claim at `/data`; verify the restored file is readable and save the Pod and claim state.
+
+**Pass when:** The previously missing claim is Bound, the archive Pod is Ready, and its PVC holds `recovered-record`. Save the final inspection report to `answers/day19-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d19-workshop get pods,deploy,svc,job,pvc
+cat answers/day19-lab08.txt
+```
+
+## Exercise 19.9 — Repair an impossible scheduling request (20 min)
+
+**Workspace:** `cka-d19-workshop`. Use `kubectl -n cka-d19-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Two replicas cannot schedule because their template requests a nonexistent node and an impossible amount of CPU.
+
+1. Inspect Deployment `lab09-pending` and its FailedScheduling events.
+2. Remove the obsolete nodeSelector `workshop.invalid/node=missing`; do not add that label to a node.
+3. Set CPU request 50m, memory request 32Mi, CPU limit 250m, memory limit 128Mi. Keep 2 nginx:1.27 replicas.
+4. Expose Service `lab09-pending`, create client `lab09-client`, verify HTTP and record the final node placement.
+
+**Pass when:** The obsolete selector is gone, requests and limits are reasonable, both replicas run and the Service is reachable. Save the final inspection report to `answers/day19-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d19-workshop get pods,deploy,svc,job,pvc
+cat answers/day19-lab09.txt
+```
+
+## Exercise 19.10 — Recover traffic from an incorrect readiness gate (20 min)
+
+**Workspace:** `cka-d19-workshop`. Use `kubectl -n cka-d19-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The containers run but never enter Service endpoints because the health URL and port are wrong.
+
+1. Inspect Deployment `lab10-unready` and Service `lab10-unready`.
+2. Create ConfigMap `lab10-page` containing `health.txt=ready-now`, mount it at `/usr/share/nginx/html/health.txt` using subPath.
+3. Repair the nginx readiness probe to HTTP `/health.txt` port 80, periodSeconds 2. Keep 2 replicas on nginx:1.27.
+4. Create client `lab10-client`, verify the Service serves `/health.txt`, and record the Deployment readiness and Service state.
+
+**Pass when:** Both replicas are Ready, the corrected probe checks the mounted file, and the Service returns `ready-now`. Save the final inspection report to `answers/day19-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d19-workshop get pods,deploy,svc,job,pvc
+cat answers/day19-lab10.txt
+```
+
+## Exercise 19.11 — Recover an application blocked by its init container (20 min)
+
+**Workspace:** `cka-d19-workshop`. Use `kubectl -n cka-d19-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** The application image is correct, but its prerequisite check fails before the main container can start.
+
+1. Inspect Pod `lab11-blocked` and the previous output of its init container `validate`.
+2. Create ConfigMap `lab11-input` with key `STATUS=ready`; mount it in the init container at `/input`.
+3. The busybox init container must validate STATUS and write `validated` to an emptyDir named `work`. Container `app` must read that file and stay running.
+4. Recreate the Pod if its immutable fields need changes. Verify both successful initialization and the running app, and save an inspection report.
+
+**Pass when:** The repaired init container terminates successfully, the main container is Ready and its shared status file reads `validated`. Save the final inspection report to `answers/day19-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d19-workshop get pods,deploy,svc,job,pvc
+cat answers/day19-lab11.txt
+```
+
+## Exercise 19.12 — Repair a two-layer Service routing failure (20 min)
+
+**Workspace:** `cka-d19-workshop`. Use `kubectl -n cka-d19-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A healthy-looking Service has no useful backend because both its selector and named target port are wrong.
+
+1. Inspect seeded Deployment `lab12-web` and Service `lab12-web`. Keep the Deployment name, image nginx:1.27 and its 2 replicas.
+2. Label template Pods `app=lab12-web`. Give the web container a named port `http` on 80.
+3. Repair the Service selector and use targetPort `http` with Service port 8080 named `http`.
+4. Create busybox Pod `lab12-client`, verify `http://lab12-web:8080`, then report the Service and ready EndpointSlices.
+
+**Pass when:** The named-port Service selects the correct Ready replicas and returns HTTP successfully on port 8080. Save the final inspection report to `answers/day19-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d19-workshop get pods,deploy,svc,job,pvc
+cat answers/day19-lab12.txt
+```
+
+---
 # Day 20 — Extensibility: CRDs, Helm Lifecycle, Kustomize, Cluster Interfaces [TOPIC LAB]
 
 **Initialize:** From the kit root, `bash days/day20/setup.sh`. **Score:** `bash days/day20/verify.sh`.
@@ -1603,5 +4492,184 @@ Run:
 bash days/day20/verify.sh
 ```
 
----
+<!-- MULTI-STEP WORKSHOPS -->
 
+## Exercise 20.6 — Promote an application through a Kustomize overlay (20 min)
+
+**Workspace:** `cka-d20-workshop`. Use `kubectl -n cka-d20-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Create an editable base and a production overlay instead of copying a generated manifest by hand.
+
+1. Create a base under `answers/day20-lab06/base` for Deployment `lab06-app` (nginx:1.26, 1 replica) and its port-80 Service.
+2. Create an overlay under `answers/day20-lab06/prod`. Set namespace `cka-d20-workshop`, change the image to nginx:1.27 and replicas to 2, and apply label `environment=prod` to both resources and Pod templates.
+3. Generate ConfigMap `lab06-settings` using configMapGenerator with `MODE=production`; disable the name suffix hash for this exercise.
+4. Render with kubectl kustomize, apply with kubectl apply -k, and save the rendered YAML as the inspection report. Verify the live Deployment and Service.
+
+**Pass when:** The production overlay files exist, the rendered report includes the required transformations, and the live resources match. Save the final inspection report to `answers/day20-lab06.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d20-workshop get pods,deploy,svc,job,pvc
+cat answers/day20-lab06.txt
+```
+
+## Exercise 20.7 — Release a configured application (20 min)
+
+**Workspace:** `cka-d20-workshop`. Use `kubectl -n cka-d20-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A small API needs its runtime settings and credentials supplied independently of its image.
+
+1. Create ConfigMap `lab07-settings` with `MODE=production` and `REGION=local`, and Secret `lab07-credentials` with `TOKEN=practice-token`.
+2. Create Deployment `lab07-api` with 2 replicas of `nginx:1.27`. Inject `MODE` and `REGION` from the ConfigMap and `TOKEN` from the Secret using key references.
+3. Set HTTP readiness on `/` port 80. Expose the Deployment with a ClusterIP Service of the same name, port 80 to 80.
+4. Create busybox Pod `lab07-client`, prove the Service answers HTTP, and inspect the injected variables in an API Pod.
+
+**Pass when:** Both API replicas are Ready, their configuration uses the required references, and the Service is reachable from the client. Save the final inspection report to `answers/day20-lab07.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d20-workshop get pods,deploy,svc,job,pvc
+cat answers/day20-lab07.txt
+```
+
+## Exercise 20.8 — Schedule and test a maintenance job (20 min)
+
+**Workspace:** `cka-d20-workshop`. Use `kubectl -n cka-d20-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Prepare a periodic maintenance task and prove it can run without waiting for the next schedule.
+
+1. Create ConfigMap `lab08-config` with `MESSAGE=maintenance-ok`.
+2. Create CronJob `lab08-maintenance`, schedule `*/15 * * * *`, `concurrencyPolicy: Forbid`, `suspend: true`, successful history 2, failed history 1.
+3. Its busybox container must read MESSAGE through a ConfigMap key reference, print it and exit; use restartPolicy Never.
+4. Create one-off Job `lab08-once` from that CronJob, wait until it is Complete, and save its logs in the evidence file. Leave the CronJob suspended so practice does not accumulate background Jobs.
+
+**Pass when:** The suspended CronJob has the required scheduling settings and the one-off Job completes with `maintenance-ok` in its log. Save the final inspection report to `answers/day20-lab08.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d20-workshop get pods,deploy,svc,job,pvc
+cat answers/day20-lab08.txt
+```
+
+## Exercise 20.9 — Give an application least-privilege access (20 min)
+
+**Workspace:** `cka-d20-workshop`. Use `kubectl -n cka-d20-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A support application needs read access to Pods and ConfigMaps, but must not read credentials or change workloads.
+
+1. Create ServiceAccount `lab09-reader`, Role `lab09-read` and RoleBinding `lab09-binding` in this workspace.
+2. Allow get/list/watch on Pods and ConfigMaps only. Do not grant access to Secrets or any write verbs.
+3. Create running busybox Pod `lab09-inspector` using this ServiceAccount with `automountServiceAccountToken: false`.
+4. Use impersonation to check that list Pods and get ConfigMaps are allowed while delete Pods and get Secrets are denied. Save the four results with the verb and resource names.
+
+**Pass when:** The application runs under the named ServiceAccount with token mounting disabled and all four effective-permission checks match. Save the final inspection report to `answers/day20-lab09.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d20-workshop get pods,deploy,svc,job,pvc
+cat answers/day20-lab09.txt
+```
+
+## Exercise 20.10 — Assemble a read-only projected configuration (20 min)
+
+**Workspace:** `cka-d20-workshop`. Use `kubectl -n cka-d20-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** A diagnostic agent needs configuration, a credential and its own identity in one directory.
+
+1. Create ConfigMap `lab10-config` with `APP_ENV=stage` and Secret `lab10-secret` with `API_KEY=practice-key`.
+2. Create busybox Pod `lab10-agent`, labelled `app=lab10-agent`, with projected volume `settings` mounted read-only at `/settings`.
+3. Project the ConfigMap key as `environment`, Secret key as `api-key`, and Downward API metadata.name as `pod-name`.
+4. Verify all three files inside the container and save the environment and Pod name to the report; do not write the credential to the report.
+
+**Pass when:** The agent is Ready, all three projected files contain the correct values, and its mount is read-only. Save the final inspection report to `answers/day20-lab10.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d20-workshop get pods,deploy,svc,job,pvc
+cat answers/day20-lab10.txt
+```
+
+## Exercise 20.11 — Cut traffic over to a green release (20 min)
+
+**Workspace:** `cka-d20-workshop`. Use `kubectl -n cka-d20-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Run blue and green versions together, validate green, then direct production traffic only to green.
+
+1. Create Deployments `lab11-blue` and `lab11-green`, 1 nginx:1.27 replica each, labelled by their app names.
+2. Give each a ConfigMap-backed index.html: `lab11-blue-content` serves `release=blue`; `lab11-green-content` serves `release=green`.
+3. Create Service `lab11-live` on port 80, targeting only the green Deployment. Keep the blue Deployment healthy for rollback.
+4. Create busybox client `lab11-client`, retrieve the page through `lab11-live`, and record its `release=green` response.
+
+**Pass when:** Both releases remain Ready, the live selector points to green, and its HTTP response is `release=green`. Save the final inspection report to `answers/day20-lab11.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d20-workshop get pods,deploy,svc,job,pvc
+cat answers/day20-lab11.txt
+```
+
+## Exercise 20.12 — Run a reproducible batch calculation (20 min)
+
+**Workspace:** `cka-d20-workshop`. Use `kubectl -n cka-d20-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** An operations report must be computed from configuration and finish successfully.
+
+1. Create ConfigMap `lab12-input` with `COUNT=7` and mount it at `/input` in Job `lab12-report`.
+2. Use busybox:1.36 to calculate the sum 1 through COUNT and print exactly `total=28` to the Job log.
+3. Set `backoffLimit: 2`, `completions: 1` and Pod `restartPolicy: Never`. The process must terminate after calculation.
+4. Wait for completion, inspect the Job and copy its log into `answers/day20-lab12.txt`.
+
+**Pass when:** The Job is Complete, uses the mounted configuration, and its real log contains `total=28`. Save the final inspection report to `answers/day20-lab12.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d20-workshop get pods,deploy,svc,job,pvc
+cat answers/day20-lab12.txt
+```
+
+## Exercise 20.13 — Install and configure an operator with Helm (20 min)
+
+**Workspace:** `cka-d20-workshop`. Use `kubectl -n cka-d20-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Install the provided educational WebApp operator. Unlike a CRD alone, its controller reconciles custom resources into running workloads.
+
+1. Install chart charts/training-operator as release web-operator into cka-d20-workshop. Inspect its CRD webapps.training.cka.io, service account, namespaced RBAC and Deployment.
+2. Create WebApp `demo`: spec.message=operator-ready, spec.replicas=2.
+3. Create busybox client operator-client. Confirm Deployment demo has 2 Ready replicas, ownerReferences point to the WebApp, and Service demo returns operator-ready.
+4. Save the Helm release and live custom-resource status. The controller must remain running.
+
+**Pass when:** The real operator is running and its custom resource produces owned, healthy child workloads serving the configured message. Save the final inspection report to `answers/day20-lab13.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d20-workshop get pods,deploy,svc,job,pvc
+cat answers/day20-lab13.txt
+```
+
+## Exercise 20.14 — Verify operator updates and self-healing (20 min)
+
+**Workspace:** `cka-d20-workshop`. Use `kubectl -n cka-d20-workshop` for every namespaced operation in this exercise.
+
+**Your mission:** Exercise reconciliation rather than editing generated resources by hand. Install the chart if exercise 20.13 has not been completed.
+
+1. Create WebApp `healing`, spec.message=before, spec.replicas=1; wait for its generated Deployment.
+2. Change the custom resource to message=after and replicas=2. Wait until the generated Deployment and the HTTP body converge.
+3. Delete only Deployment healing. Leave the WebApp and controller running, and wait for the controller to recreate it.
+4. Create client healing-client, prove HTTP returns after, and inspect the regenerated owner reference and current WebApp status.
+
+**Pass when:** The controller recreates an owned Deployment with 2 Ready replicas and the updated HTTP content. Save the final inspection report to `answers/day20-lab14.txt`.
+
+**Check yourself:**
+
+```bash
+kubectl -n cka-d20-workshop get pods,deploy,svc,job,pvc
+cat answers/day20-lab14.txt
+```

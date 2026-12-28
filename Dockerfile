@@ -18,8 +18,11 @@ COPY web/server/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 COPY . .
 RUN find . \( -name '*.sh' -o -name '*.bashrc' \) -exec sed -i 's/\r$//' {} + && mkdir -p answers /lab \
+    && cp web/terminal.bashrc /opt/cka-terminal.bashrc \
+    && cp web/entrypoint.sh /opt/cka-entrypoint.sh \
+    && cp web/vimrc /root/.vimrc && sed -i 's/\r$//' /root/.vimrc \
     && ln -sf /usr/bin/vim.tiny /usr/local/bin/vim
 ENV PYTHONUNBUFFERED=1
 ENV DOCKER_API_VERSION=1.44
-ENTRYPOINT ["bash", "/workspace/web/entrypoint.sh"]
+ENTRYPOINT ["bash", "/opt/cka-entrypoint.sh"]
 CMD ["python", "-m", "uvicorn", "--app-dir", "web/server", "app:app", "--host", "0.0.0.0", "--port", "8765", "--no-access-log"]

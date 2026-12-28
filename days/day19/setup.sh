@@ -106,3 +106,6 @@ spec:
     image: nginx:1.27
 MANIFEST
 echo "Day 19 ready. Read: $ROOT/days/day19/TASKS.md"
+
+# Seed the independent multi-step workshops for exercises 6?12.
+python3 "$ROOT/lib/workshops.py" seed 19

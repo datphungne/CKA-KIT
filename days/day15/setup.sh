@@ -15,3 +15,6 @@ kubectl -n "$NS" create configmap etcd-drill --from-literal=restoreDir="$target"
 kubectl -n "$NS" create configmap keep-me --from-literal=purpose="must survive the restore"
 echo "etcd data dir now: $live; restore into: $target"
 echo "Day 15 ready. Read: $ROOT/days/day15/TASKS.md"
+
+# Seed the independent multi-step workshops for exercises 6?12.
+python3 "$ROOT/lib/workshops.py" seed 15

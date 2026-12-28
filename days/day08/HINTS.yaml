@@ -1,126 +1,362 @@
-# Progressive help for Day 08. Solutions assume namespace cka-d08 is the default.
 exercises:
-  "08.1":
+  '08.1':
     docs:
-      - title: Debug Services
-        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
-      - title: Service — defining a Service (port vs targetPort)
-        url: https://kubernetes.io/docs/concepts/services-networking/service/#defining-a-service
-    hint: >-
-      The EndpointSlice lists port 8081 while the container exposes 80. `targetPort` must be the port
+    - title: Debug Services
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+    - title: Service — defining a Service (port vs targetPort)
+      url: https://kubernetes.io/docs/concepts/services-networking/service/#defining-a-service
+    hint: The EndpointSlice lists port 8081 while the container exposes 80. `targetPort` must be the port
       the container listens on; `port` is what clients call.
     automated: true
-    solution: |
-      kubectl get endpointslice -l kubernetes.io/service-name=upstream-svc -o jsonpath='{.items[0].ports}{"\n"}'
-      kubectl get pods -l app=upstream -o jsonpath='{.items[0].spec.containers[0].ports}{"\n"}'
-      kubectl patch service upstream-svc --type=json \
-        -p '[{"op":"replace","path":"/spec/ports/0/targetPort","value":80}]'
-      kubectl run http-check --rm -i --restart=Never --image=busybox:1.36 -- \
-        wget -T 5 -q -O /dev/null http://upstream-svc && echo "upstream-svc OK"
-  "08.2":
+    solution: "kubectl get endpointslice -l kubernetes.io/service-name=upstream-svc -o jsonpath='{.items[0].ports}{\"\
+      \\n\"}'\nkubectl get pods -l app=upstream -o jsonpath='{.items[0].spec.containers[0].ports}{\"\\\
+      n\"}'\nkubectl patch service upstream-svc --type=json \\\n  -p '[{\"op\":\"replace\",\"path\":\"\
+      /spec/ports/0/targetPort\",\"value\":80}]'\nkubectl run http-check --rm -i --restart=Never --image=busybox:1.36\
+      \ -- \\\n  wget -T 5 -q -O /dev/null http://upstream-svc && echo \"upstream-svc OK\"\n"
+  '08.2':
     docs:
-      - title: Debugging DNS resolution
-        url: https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/
-      - title: DNS for Services and Pods
-        url: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
-    hint: >-
-      Resolve from inside the cluster with `kubectl exec net-client -- nslookup <fqdn>`. CoreDNS
-      lives in `kube-system`: Service `kube-dns`, Deployment `coredns`, Pods labelled `k8s-app=kube-dns`.
+    - title: Debugging DNS resolution
+      url: https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/
+    - title: DNS for Services and Pods
+      url: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
+    hint: 'Resolve from inside the cluster with `kubectl exec net-client -- nslookup <fqdn>`. CoreDNS
+      lives in `kube-system`: Service `kube-dns`, Deployment `coredns`, Pods labelled `k8s-app=kube-dns`.'
     automated: true
-    solution: |
-      kubectl exec net-client -- nslookup dns-backend-svc.cka-d08.svc.cluster.local | tee answers/day08-dns.txt
+    solution: 'kubectl exec net-client -- nslookup dns-backend-svc.cka-d08.svc.cluster.local | tee answers/day08-dns.txt
+
       kubectl -n kube-system get service kube-dns
+
       kubectl -n kube-system get deployment coredns
+
       kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
+
       kubectl -n kube-system logs deployment/coredns --tail=20
-  "08.3":
+
+      '
+  '08.3':
     docs:
-      - title: Assigning Pods to nodes — node affinity
-        url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#node-affinity
-      - title: kubectl cordon
-        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cordon/
-    hint: >-
-      Pin with required affinity on `kubernetes.io/hostname`. While the node is cordoned the Pod
-      stays Pending with `node(s) were unschedulable`; `kubectl uncordon` lets the scheduler place it.
+    - title: Assigning Pods to nodes — node affinity
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#node-affinity
+    - title: kubectl cordon
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cordon/
+    hint: Pin with required affinity on `kubernetes.io/hostname`. While the node is cordoned the Pod stays
+      Pending with `node(s) were unschedulable`; `kubectl uncordon` lets the scheduler place it.
     automated: true
-    solution: |
-      NODE=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[0].metadata.name}')
-      kubectl cordon "$NODE"
-      kubectl apply -f - <<EOF
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: pinned-app
-      spec:
-        affinity:
-          nodeAffinity:
-            requiredDuringSchedulingIgnoredDuringExecution:
-              nodeSelectorTerms:
-              - matchExpressions:
-                - {key: kubernetes.io/hostname, operator: In, values: ["$NODE"]}
-        containers:
-        - name: nginx
-          image: nginx:1.27
-      EOF
-      sleep 5
-      kubectl get pod pinned-app                                   # Pending
-      kubectl describe pod pinned-app | grep -i unschedulable || true
-      kubectl uncordon "$NODE"
-      kubectl wait --for=condition=Ready pod/pinned-app --timeout=120s
-      kubectl get pod pinned-app -o wide
-  "08.4":
+    solution: "NODE=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[0].metadata.name}')\n\
+      kubectl cordon \"$NODE\"\nkubectl apply -f - <<EOF\napiVersion: v1\nkind: Pod\nmetadata:\n  name:\
+      \ pinned-app\nspec:\n  affinity:\n    nodeAffinity:\n      requiredDuringSchedulingIgnoredDuringExecution:\n\
+      \        nodeSelectorTerms:\n        - matchExpressions:\n          - {key: kubernetes.io/hostname,\
+      \ operator: In, values: [\"$NODE\"]}\n  containers:\n  - name: nginx\n    image: nginx:1.27\nEOF\n\
+      sleep 5\nkubectl get pod pinned-app                                   # Pending\nkubectl describe\
+      \ pod pinned-app | grep -i unschedulable || true\nkubectl uncordon \"$NODE\"\nkubectl wait --for=condition=Ready\
+      \ pod/pinned-app --timeout=120s\nkubectl get pod pinned-app -o wide\n"
+  '08.4':
     docs:
-      - title: Troubleshooting clusters
-        url: https://kubernetes.io/docs/tasks/debug/debug-cluster/
-      - title: Node status (conditions, NotReady)
-        url: https://kubernetes.io/docs/reference/node/node-status/
-    hint: >-
-      The fault script needs Docker, so run it from your own machine through the console container
-      (`docker compose exec console bash admin/host-fault.sh ...`). A node goes NotReady about 40 s
-      after kubelet stops; on the node, `systemctl status kubelet` and `journalctl -u kubelet` tell
-      you why. Fix it like in the exam: `systemctl start kubelet`.
+    - title: Troubleshooting clusters
+      url: https://kubernetes.io/docs/tasks/debug/debug-cluster/
+    - title: Node status (conditions, NotReady)
+      url: https://kubernetes.io/docs/reference/node/node-status/
+    hint: 'The fault script needs Docker, so run it from your own machine through the console container
+      (`docker compose exec console bash admin/host-fault.sh ...`). A node goes NotReady about 40 s after
+      kubelet stops; on the node, `systemctl status kubelet` and `journalctl -u kubelet` tell you why.
+      Fix it like in the exam: `systemctl start kubelet`.'
     automated: false
-    solution: |
-      # On your machine, in the CKA-KIT folder (not the lab terminal):
+    solution: '# On your machine, in the CKA-KIT folder (not the lab terminal):
+
       docker compose exec console bash admin/host-fault.sh kubelet stop --confirm
 
+
       # Lab terminal: diagnose
+
       kubectl get nodes -w                          # cka-14d-worker2 -> NotReady (Ctrl+C)
+
       kubectl describe node cka-14d-worker2 | grep -A6 Conditions   # "Kubelet stopped posting node status"
 
+
       # On the node (the exam equivalent of ssh): repair
+
       docker exec cka-14d-worker2 systemctl status kubelet --no-pager
+
       docker exec cka-14d-worker2 systemctl start kubelet
-      #   ...or use the kit's restore action:
+
+      #   ...or use the kit''s restore action:
+
       #   docker compose exec console bash admin/host-fault.sh kubelet restore --confirm
 
+
       kubectl wait --for=condition=Ready node/cka-14d-worker2 --timeout=120s
-  "08.5":
+
+      '
+  '08.5':
     docs:
-      - title: Static Pods
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
-      - title: Debugging Kubernetes nodes with crictl
-        url: https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/
-    hint: >-
-      With the API server down `kubectl` is useless — debug on the node. `crictl ps -a` shows the
-      kube-apiserver container exiting; `crictl logs` of the newest one (`crictl ps -a --latest`) names the bad flag. Remove that line from
-      `/etc/kubernetes/manifests/kube-apiserver.yaml`; kubelet recreates the static Pod by itself.
+    - title: Static Pods
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
+    - title: Debugging Kubernetes nodes with crictl
+      url: https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/
+    hint: With the API server down `kubectl` is useless — debug on the node. `crictl ps -a` shows the
+      kube-apiserver container exiting; `crictl logs` of the newest one (`crictl ps -a --latest`) names
+      the bad flag. Remove that line from `/etc/kubernetes/manifests/kube-apiserver.yaml`; kubelet recreates
+      the static Pod by itself.
     automated: false
-    solution: |
-      # On your machine, in the CKA-KIT folder:
+    solution: '# On your machine, in the CKA-KIT folder:
+
       docker compose exec console bash admin/host-fault.sh apiserver break --confirm
 
+
       kubectl get --raw /readyz                      # fails: connection refused
+
       sleep 40   # give kubelet time to restart the static Pod with the bad manifest
+
       docker exec cka-14d-control-plane crictl ps -a --name kube-apiserver            # state: Exited
+
       # --latest = the newest container, i.e. the one started from the broken manifest
-      docker exec cka-14d-control-plane sh -c 'crictl logs $(crictl ps -a --latest --name kube-apiserver -q) 2>&1 | tail -3'
+
+      docker exec cka-14d-control-plane sh -c ''crictl logs $(crictl ps -a --latest --name kube-apiserver
+      -q) 2>&1 | tail -3''
+
       #   -> "unknown flag: --cka-training-invalid-flag"
 
+
       # Repair the manifest exactly as in the exam:
-      docker exec cka-14d-control-plane sed -i '/--cka-training-invalid-flag/d' /etc/kubernetes/manifests/kube-apiserver.yaml
-      # Remove the kit's backup so the next drill can run (or use "apiserver restore" instead of sed):
+
+      docker exec cka-14d-control-plane sed -i ''/--cka-training-invalid-flag/d'' /etc/kubernetes/manifests/kube-apiserver.yaml
+
+      # Remove the kit''s backup so the next drill can run (or use "apiserver restore" instead of sed):
+
       docker exec cka-14d-control-plane rm -f /var/tmp/cka-fault-backup-kube-apiserver.yaml
 
+
       until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 5; done; echo "API server is back"
+
       kubectl get nodes
+
+      '
+  '08.6':
+    docs:
+    - title: Recover a failed rollout without losing service — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    hint: 'Inspect both rollout events and probe failures: correcting only the image is insufficient.
+      Adjust the template and rollingUpdate settings, wait until every updated replica is available, then
+      test through the Service.'
+    solution: "set -e\n\nkubectl -n cka-d08-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab06-release\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n\
+      \      app: lab06-release\n  template:\n    metadata:\n      labels:\n        app: lab06-release\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n         \
+      \   memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n        readinessProbe:\n\
+      \          httpGet:\n            path: /\n            port: 80\n          periodSeconds: 2\n  strategy:\n\
+      \    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  revisionHistoryLimit:\
+      \ 3\n  minReadySeconds: 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab06-release\n\
+      spec:\n  selector:\n    app: lab06-release\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab06-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d08-workshop rollout\
+      \ status deployment/lab06-release --timeout=180s\nkubectl -n cka-d08-workshop wait --for=condition=Ready\
+      \ pod/lab06-client --timeout=180s\nkubectl -n cka-d08-workshop get deployment,pod,service > answers/day08-lab06.txt\n"
+    automated: true
+  '08.7':
+    docs:
+    - title: Repair missing keys and stale application configuration — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+    hint: 'Describe the waiting containers to distinguish missing ConfigMap keys from missing Secret keys.
+      Supply both dependencies, then rollout restart: existing subPath mounts do not refresh when the
+      ConfigMap changes.'
+    solution: "set -e\n\nkubectl -n cka-d08-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab07-settings\ndata:\n  MODE: production\n  index.html: config-repaired\n---\n\
+      apiVersion: v1\nkind: Secret\nmetadata:\n  name: lab07-token\ntype: Opaque\nstringData:\n  TOKEN:\
+      \ recovered-token\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab07-config-app\n\
+      spec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: lab07-config-app\n  template:\n\
+      \    metadata:\n      labels:\n        app: lab07-config-app\n    spec:\n      terminationGracePeriodSeconds:\
+      \ 1\n      containers:\n      - name: web\n        image: nginx:1.27\n        resources:\n     \
+      \     requests:\n            cpu: 25m\n            memory: 16Mi\n          limits:\n           \
+      \ cpu: 200m\n            memory: 128Mi\n        env:\n        - name: MODE\n          valueFrom:\n\
+      \            configMapKeyRef:\n              name: lab07-settings\n              key: MODE\n   \
+      \     - name: TOKEN\n          valueFrom:\n            secretKeyRef:\n              name: lab07-token\n\
+      \              key: TOKEN\n        volumeMounts:\n        - name: page\n          mountPath: /usr/share/nginx/html/index.html\n\
+      \          subPath: index.html\n      volumes:\n      - name: page\n        configMap:\n       \
+      \   name: lab07-settings\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab07-config-app\n\
+      spec:\n  selector:\n    app: lab07-config-app\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab07-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d08-workshop rollout\
+      \ restart deployment/lab07-config-app\nkubectl -n cka-d08-workshop rollout status deployment/lab07-config-app\
+      \ --timeout=180s\nkubectl -n cka-d08-workshop wait --for=condition=Ready pod/lab07-client --timeout=180s\n\
+      kubectl -n cka-d08-workshop get configmap,deployment,pod,secret,service > answers/day08-lab07.txt\n"
+    automated: true
+  '08.8':
+    docs:
+    - title: Recover a workload with a missing claim — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-persistent-volume-storage/
+    hint: The scheduling event identifies the missing claim. After creating it, use an init container
+      and a ConfigMap as a small restore source. The main container and init container must mount the
+      same PVC.
+    solution: "set -e\nkubectl -n cka-d08-workshop delete pod lab08-archive --ignore-not-found --wait=true\n\
+      kubectl -n cka-d08-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+      metadata:\n  name: lab08-missing\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n\
+      \      storage: 100Mi\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: lab08-backup\ndata:\n\
+      \  record.txt: recovered-record\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab08-archive\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    volumeMounts:\n    - name: data\n      mountPath: /data\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n  initContainers:\n  - name: restore\n   \
+      \ image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - cp /backup/record.txt /data/record.txt\n    volumeMounts:\n    - name: data\n      mountPath:\
+      \ /data\n    - name: backup\n      mountPath: /backup\n  volumes:\n  - name: data\n    persistentVolumeClaim:\n\
+      \      claimName: lab08-missing\n  - name: backup\n    configMap:\n      name: lab08-backup\nMANIFEST\n\
+      kubectl -n cka-d08-workshop wait --for=condition=Ready pod/lab08-archive --timeout=180s\nkubectl\
+      \ -n cka-d08-workshop get configmap,persistentvolumeclaim,pod > answers/day08-lab08.txt\n"
+    automated: true
+  '08.9':
+    docs:
+    - title: Recover an application blocked by its init container — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+    hint: An init container prevents the main container from starting until it exits successfully. Check
+      its logs and mounted input path, then use a replacement Pod when editing volume or init-container
+      fields.
+    solution: "set -e\nkubectl -n cka-d08-workshop delete pod lab09-blocked --ignore-not-found --wait=true\n\
+      kubectl -n cka-d08-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\nmetadata:\n\
+      \  name: lab09-input\ndata:\n  STATUS: ready\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name:\
+      \ lab09-blocked\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: app\n    image:\
+      \ busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n\
+      \        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - test \"$(cat\
+      \ /work/status)\" = validated; sleep 86400\n    volumeMounts:\n    - name: work\n      mountPath:\
+      \ /work\n  initContainers:\n  - name: validate\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - test \"$(cat /input/STATUS)\" = ready && echo validated\
+      \ > /work/status\n    volumeMounts:\n    - name: input\n      mountPath: /input\n    - name: work\n\
+      \      mountPath: /work\n  volumes:\n  - name: input\n    configMap:\n      name: lab09-input\n\
+      \  - name: work\n    emptyDir: {}\nMANIFEST\nkubectl -n cka-d08-workshop wait --for=condition=Ready\
+      \ pod/lab09-blocked --timeout=180s\nkubectl -n cka-d08-workshop get configmap,pod > answers/day08-lab09.txt\n"
+    automated: true
+  '08.10':
+    docs:
+    - title: Recover traffic from an incorrect readiness gate — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    hint: A running container can still be unready. Check the probe path and port, create the content
+      it expects, and wait for ready EndpointSlices before testing Service traffic.
+    solution: "set -e\n\nkubectl -n cka-d08-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab10-page\ndata:\n  health.txt: ready-now\n---\napiVersion: apps/v1\nkind: Deployment\n\
+      metadata:\n  name: lab10-unready\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app:\
+      \ lab10-unready\n  template:\n    metadata:\n      labels:\n        app: lab10-unready\n    spec:\n\
+      \      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image: nginx:1.27\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        readinessProbe:\n     \
+      \     httpGet:\n            path: /health.txt\n            port: 80\n          periodSeconds: 2\n\
+      \        volumeMounts:\n        - name: health\n          mountPath: /usr/share/nginx/html/health.txt\n\
+      \          subPath: health.txt\n      volumes:\n      - name: health\n        configMap:\n     \
+      \     name: lab10-page\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab10-unready\nspec:\n\
+      \  selector:\n    app: lab10-unready\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n\
+      ---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab10-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d08-workshop rollout\
+      \ status deployment/lab10-unready --timeout=180s\nkubectl -n cka-d08-workshop wait --for=condition=Ready\
+      \ pod/lab10-client --timeout=180s\nkubectl -n cka-d08-workshop get configmap,deployment,pod,service\
+      \ > answers/day08-lab10.txt\n"
+    automated: true
+  '08.11':
+    docs:
+    - title: Allow DNS and one application egress destination — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: 'Egress rules are additive: one rule can allow DNS and another the API. Keep namespaceSelector
+      and podSelector in the same DNS peer so both restrictions apply to the destination.'
+    solution: "set -e\n\nkubectl -n cka-d08-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab11-api\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n\
+      \      app: lab11-api\n  template:\n    metadata:\n      labels:\n        app: lab11-api\n    spec:\n\
+      \      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image: nginx:1.27\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n---\napiVersion: v1\nkind: Service\n\
+      metadata:\n  name: lab11-api\nspec:\n  selector:\n    app: lab11-api\n  ports:\n  - name: http\n\
+      \    port: 80\n    targetPort: 80\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name:\
+      \ lab11-decoy\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: lab11-decoy\n  template:\n\
+      \    metadata:\n      labels:\n        app: lab11-decoy\n    spec:\n      terminationGracePeriodSeconds:\
+      \ 1\n      containers:\n      - name: web\n        image: nginx:1.27\n        resources:\n     \
+      \     requests:\n            cpu: 25m\n            memory: 16Mi\n          limits:\n           \
+      \ cpu: 200m\n            memory: 128Mi\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab11-decoy\n\
+      spec:\n  selector:\n    app: lab11-decoy\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab11-client\n  labels:\n    role: lab11-restricted\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - sleep 86400\n---\n\
+      apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: lab11-egress\nspec:\n\
+      \  podSelector:\n    matchLabels:\n      role: lab11-restricted\n  policyTypes:\n  - Egress\n  egress:\n\
+      \  - to:\n    - namespaceSelector:\n        matchLabels:\n          kubernetes.io/metadata.name:\
+      \ kube-system\n      podSelector:\n        matchLabels:\n          k8s-app: kube-dns\n    ports:\n\
+      \    - protocol: UDP\n      port: 53\n    - protocol: TCP\n      port: 53\n  - to:\n    - podSelector:\n\
+      \        matchLabels:\n          app: lab11-api\n    ports:\n    - protocol: TCP\n      port: 80\n\
+      MANIFEST\nkubectl -n cka-d08-workshop rollout status deployment/lab11-api --timeout=180s\nkubectl\
+      \ -n cka-d08-workshop rollout status deployment/lab11-decoy --timeout=180s\nkubectl -n cka-d08-workshop\
+      \ wait --for=condition=Ready pod/lab11-client --timeout=180s\nkubectl -n cka-d08-workshop exec lab11-client\
+      \ -- wget -T 3 -qO- http://lab11-api >/dev/null\necho \"api: allowed\" > answers/day08-lab11.txt\n\
+      if kubectl -n cka-d08-workshop exec lab11-client -- wget -T 3 -qO- http://lab11-decoy >/dev/null\
+      \ 2>&1; then exit 1; else echo \"decoy: blocked\" >> answers/day08-lab11.txt; fi\n"
+    automated: true
+  '08.12':
+    docs:
+    - title: Protect availability during voluntary disruption — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+    hint: A PDB only counts healthy selected Pods. Its selector must match the template labels, and status.disruptionsAllowed
+      may take a few seconds to catch up after the rollout.
+    solution: "set -e\n\nkubectl -n cka-d08-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab12-frontend\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n\
+      \      app: lab12-frontend\n  template:\n    metadata:\n      labels:\n        app: lab12-frontend\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n         \
+      \   memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n        readinessProbe:\n\
+      \          httpGet:\n            path: /\n            port: 80\n          periodSeconds: 2\n---\n\
+      apiVersion: v1\nkind: Service\nmetadata:\n  name: lab12-frontend\nspec:\n  selector:\n    app: lab12-frontend\n\
+      \  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: policy/v1\nkind: PodDisruptionBudget\n\
+      metadata:\n  name: lab12-budget\nspec:\n  minAvailable: 2\n  selector:\n    matchLabels:\n     \
+      \ app: lab12-frontend\nMANIFEST\nkubectl -n cka-d08-workshop rollout status deployment/lab12-frontend\
+      \ --timeout=180s\nkubectl -n cka-d08-workshop get deployment,poddisruptionbudget,service > answers/day08-lab12.txt\n"
+    automated: true
+  '08.13':
+    docs:
+    - title: Repair and configure a CoreDNS component with Kustomize — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    hint: Read the startup error before editing. CoreDNS can run without Kubernetes API access for a hosts-only
+      zone. Editing a mounted ConfigMap alone may require a restart if the Corefile has no reload plugin.
+    solution: "set -e\nmkdir -p answers/dns-component\ncat > answers/dns-component/resources.yaml <<'COMPONENT'\n\
+      apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: lab-dns\ndata:\n  Corefile: \"exam.internal:1053\
+      \ {\\n    errors\\n    log\\n    hosts {\\n        10.20.30.40\\\n    \\ api.exam.internal\\n  \
+      \  }\\n}\\n\"\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab-dns\nspec:\n \
+      \ replicas: 1\n  selector:\n    matchLabels:\n      app: lab-dns\n  template:\n    metadata:\n \
+      \     labels:\n        app: lab-dns\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n\
+      \      - name: dns\n        image: registry.k8s.io/coredns/coredns:v1.12.0\n        resources:\n\
+      \          requests:\n            cpu: 25m\n            memory: 16Mi\n          limits:\n      \
+      \      cpu: 200m\n            memory: 128Mi\n        args:\n        - -conf\n        - /etc/coredns/Corefile\n\
+      \        volumeMounts:\n        - name: config\n          mountPath: /etc/coredns\n      volumes:\n\
+      \      - name: config\n        configMap:\n          name: lab-dns\n---\napiVersion: v1\nkind: Service\n\
+      metadata:\n  name: lab-dns\nspec:\n  selector:\n    app: lab-dns\n  ports:\n  - name: dns\n    port:\
+      \ 53\n    targetPort: 1053\n    protocol: UDP\n  - name: dns-tcp\n    port: 53\n    targetPort:\
+      \ 1053\n    protocol: TCP\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: dns-test\nspec:\n\
+      \  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - sleep 86400\nCOMPONENT\n\
+      printf 'resources:\\n- resources.yaml\\n' > answers/dns-component/kustomization.yaml\nkubectl -n\
+      \ cka-d08-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name:\
+      \ lab-dns\ndata:\n  Corefile: \"exam.internal:1053 {\\n    errors\\n    log\\n    hosts {\\n   \
+      \     10.20.30.40\\\n    \\ api.exam.internal\\n    }\\n}\\n\"\n---\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab-dns\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n\
+      \      app: lab-dns\n  template:\n    metadata:\n      labels:\n        app: lab-dns\n    spec:\n\
+      \      terminationGracePeriodSeconds: 1\n      containers:\n      - name: dns\n        image: registry.k8s.io/coredns/coredns:v1.12.0\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        args:\n        - -conf\n\
+      \        - /etc/coredns/Corefile\n        volumeMounts:\n        - name: config\n          mountPath:\
+      \ /etc/coredns\n      volumes:\n      - name: config\n        configMap:\n          name: lab-dns\n\
+      ---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab-dns\nspec:\n  selector:\n    app: lab-dns\n\
+      \  ports:\n  - name: dns\n    port: 53\n    targetPort: 1053\n    protocol: UDP\n  - name: dns-tcp\n\
+      \    port: 53\n    targetPort: 1053\n    protocol: TCP\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: dns-test\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n\
+      \    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - sleep 86400\nMANIFEST\nkubectl -n cka-d08-workshop apply -k answers/dns-component\nkubectl -n\
+      \ cka-d08-workshop rollout restart deploy/lab-dns\nkubectl -n cka-d08-workshop rollout status deployment/lab-dns\
+      \ --timeout=180s\nkubectl -n cka-d08-workshop wait --for=condition=Ready pod/dns-test --timeout=180s\n\
+      IP=$(kubectl -n cka-d08-workshop get svc lab-dns -o jsonpath=\"{.spec.clusterIP}\")\nkubectl -n\
+      \ cka-d08-workshop exec dns-test -- nslookup api.exam.internal \"$IP\" > answers/day08-lab13.txt\n\
+      kubectl -n cka-d08-workshop logs deploy/lab-dns >> answers/day08-lab13.txt\n"
+    automated: true

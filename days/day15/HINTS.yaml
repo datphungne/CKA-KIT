@@ -1,180 +1,281 @@
-# Progressive help for Day 15. Solutions assume namespace cka-d15 is the default.
-# Node work uses a sysadmin debug Pod + chroot /host, the non-interactive twin of:
-#   kubectl debug node/<node> -it --profile=sysadmin --image=busybox:1.36   then   chroot /host
 exercises:
-  "15.1":
+  '15.1':
     docs:
-      - title: Operating etcd clusters — backing up an etcd cluster
-        url: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/#backing-up-an-etcd-cluster
-      - title: Debugging Kubernetes nodes with kubectl
-        url: https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/
-    hint: >-
-      The etcd manifest (`/etc/kubernetes/manifests/etcd.yaml`) tells you everything:
-      `--listen-client-urls` gives the endpoint, `--trusted-ca-file`, `--cert-file`, `--key-file` give
-      the TLS files for `etcdctl --cacert/--cert/--key`. Create `/opt/cka-etcd` first.
+    - title: Operating etcd clusters — backing up an etcd cluster
+      url: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/#backing-up-an-etcd-cluster
+    - title: Debugging Kubernetes nodes with kubectl
+      url: https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/
+    hint: 'The etcd manifest (`/etc/kubernetes/manifests/etcd.yaml`) tells you everything: `--listen-client-urls`
+      gives the endpoint, `--trusted-ca-file`, `--cert-file`, `--key-file` give the TLS files for `etcdctl
+      --cacert/--cert/--key`. Create `/opt/cka-etcd` first.'
     automated: true
-    solution: |
-      node_pod() {   # find or start a sysadmin debug Pod on a node
-        local p; p=$(kubectl get pods -o name | grep "node-debugger-$1" | head -1 || true)
-        if [ -z "$p" ]; then
-          kubectl debug "node/$1" --image=busybox:1.36 --profile=sysadmin -- sleep 3600 >/dev/null
-          p=$(kubectl get pods -o name | grep "node-debugger-$1" | head -1 || true)
-        fi
-        kubectl wait --for=condition=Ready "$p" --timeout=90s >/dev/null && echo "$p"
-      }
-      CP=$(node_pod cka-14d-control-plane)
-      kubectl exec "$CP" -- chroot /host grep -E -- '--(listen-client-urls|trusted-ca-file|cert-file|key-file)=' /etc/kubernetes/manifests/etcd.yaml
-      kubectl exec "$CP" -- chroot /host sh -c '
-        mkdir -p /opt/cka-etcd
-        ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 \
-          --cacert=/etc/kubernetes/pki/etcd/ca.crt \
-          --cert=/etc/kubernetes/pki/etcd/server.crt \
-          --key=/etc/kubernetes/pki/etcd/server.key \
-          snapshot save /opt/cka-etcd/backup.db'
-      kubectl exec "$CP" -- chroot /host etcdutl snapshot status /opt/cka-etcd/backup.db -w table
-  "15.2":
+    solution: "node_pod() {   # find or start a sysadmin debug Pod on a node\n  local p; p=$(kubectl get\
+      \ pods -o name | grep \"node-debugger-$1\" | head -1 || true)\n  if [ -z \"$p\" ]; then\n    kubectl\
+      \ debug \"node/$1\" --image=busybox:1.36 --profile=sysadmin -- sleep 3600 >/dev/null\n    p=$(kubectl\
+      \ get pods -o name | grep \"node-debugger-$1\" | head -1 || true)\n  fi\n  kubectl wait --for=condition=Ready\
+      \ \"$p\" --timeout=90s >/dev/null && echo \"$p\"\n}\nCP=$(node_pod cka-14d-control-plane)\nkubectl\
+      \ exec \"$CP\" -- chroot /host grep -E -- '--(listen-client-urls|trusted-ca-file|cert-file|key-file)='\
+      \ /etc/kubernetes/manifests/etcd.yaml\nkubectl exec \"$CP\" -- chroot /host sh -c '\n  mkdir -p\
+      \ /opt/cka-etcd\n  ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 \\\n    --cacert=/etc/kubernetes/pki/etcd/ca.crt\
+      \ \\\n    --cert=/etc/kubernetes/pki/etcd/server.crt \\\n    --key=/etc/kubernetes/pki/etcd/server.key\
+      \ \\\n    snapshot save /opt/cka-etcd/backup.db'\nkubectl exec \"$CP\" -- chroot /host etcdutl snapshot\
+      \ status /opt/cka-etcd/backup.db -w table\n"
+  '15.2':
     docs:
-      - title: Operating etcd clusters — restoring an etcd cluster
-        url: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/#restoring-an-etcd-cluster
-      - title: Static Pods
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
-    hint: >-
-      `etcdutl snapshot restore <file> --data-dir <new dir>` writes a fresh data directory (it refuses
-      an existing one). Then edit `etcd.yaml`: change only the `hostPath.path` of the `etcd-data`
-      volume — the container still mounts it at `/var/lib/etcd`. kubelet restarts etcd by itself.
-      Then restart kube-apiserver, controller-manager and scheduler (`crictl stop` their containers):
-      an API server that stayed up keeps a watch cache from before the restore, and objects
-      "come back" or namespaces hang in Terminating.
+    - title: Operating etcd clusters — restoring an etcd cluster
+      url: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/#restoring-an-etcd-cluster
+    - title: Static Pods
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
+    hint: '`etcdutl snapshot restore <file> --data-dir <new dir>` writes a fresh data directory (it refuses
+      an existing one). Then edit `etcd.yaml`: change only the `hostPath.path` of the `etcd-data` volume
+      — the container still mounts it at `/var/lib/etcd`. kubelet restarts etcd by itself. Then restart
+      kube-apiserver, controller-manager and scheduler (`crictl stop` their containers): an API server
+      that stayed up keeps a watch cache from before the restore, and objects "come back" or namespaces
+      hang in Terminating.'
     automated: true
-    solution: |
-      node_pod() {
-        local p; p=$(kubectl get pods -o name | grep "node-debugger-$1" | head -1 || true)
-        if [ -z "$p" ]; then
-          kubectl debug "node/$1" --image=busybox:1.36 --profile=sysadmin -- sleep 3600 >/dev/null
-          p=$(kubectl get pods -o name | grep "node-debugger-$1" | head -1 || true)
-        fi
-        kubectl wait --for=condition=Ready "$p" --timeout=90s >/dev/null && echo "$p"
-      }
-      RESTORE_DIR=$(kubectl get configmap etcd-drill -o jsonpath='{.data.restoreDir}')
-      echo "Restoring into $RESTORE_DIR"
-      kubectl create configmap after-backup --from-literal=created=after-the-snapshot
-      CP=$(node_pod cka-14d-control-plane)
-      # One node-side command: restore into a NEW dir, then repoint only the data volume's hostPath
-      # ("mountPath:" and "--data-dir=" stay /var/lib/etcd). The API may time out while etcd
-      # restarts; the commands still finish on the node.
-      kubectl exec "$CP" -- chroot /host sh -c "
-        etcdutl snapshot restore /opt/cka-etcd/backup.db --data-dir $RESTORE_DIR 2>&1 | tail -1 &&
-        sed -E -i 's#^( +path: )/var/lib/etcd.*#\1$RESTORE_DIR#' /etc/kubernetes/manifests/etcd.yaml &&
-        grep -E '^ +path: /var/lib/etcd' /etc/kubernetes/manifests/etcd.yaml"         || echo "(API hiccup while etcd restarts; check the node state below)"
-      sleep 40
-      until kubectl get --raw=/readyz >/dev/null 2>&1; do sleep 5; done
-      kubectl exec "$CP" -- chroot /host grep -E '^ +path: /var/lib/etcd' /etc/kubernetes/manifests/etcd.yaml
-      # Restart the control plane so nothing serves pre-restore cached state. kube-apiserver goes
-      # last because this exec session runs through it. Repeat until it really started after etcd.
-      started() { kubectl -n kube-system get pod "$1-cka-14d-control-plane" -o jsonpath='{.status.containerStatuses[0].state.running.startedAt}' 2>/dev/null; }
-      for attempt in 1 2 3; do
-        [ "$(started kube-apiserver)" \> "$(started etcd)" ] && break
-        kubectl exec "$CP" -- chroot /host sh -c '
-          for c in kube-scheduler kube-controller-manager kube-apiserver; do
-            crictl stop $(crictl ps --name "^$c$" -q) >/dev/null
-          done' || true
-        sleep 30
-        until kubectl get --raw=/readyz >/dev/null 2>&1; do sleep 5; done
-        sleep 10
-      done
-      echo "etcd started $(started etcd), kube-apiserver started $(started kube-apiserver)"
-      kubectl get configmap keep-me
-      kubectl get configmap after-backup || echo "after-backup is gone: restore worked"
-      kubectl wait --for=condition=Ready nodes --all --timeout=180s
-  "15.3":
+    solution: "node_pod() {\n  local p; p=$(kubectl get pods -o name | grep \"node-debugger-$1\" | head\
+      \ -1 || true)\n  if [ -z \"$p\" ]; then\n    kubectl debug \"node/$1\" --image=busybox:1.36 --profile=sysadmin\
+      \ -- sleep 3600 >/dev/null\n    p=$(kubectl get pods -o name | grep \"node-debugger-$1\" | head\
+      \ -1 || true)\n  fi\n  kubectl wait --for=condition=Ready \"$p\" --timeout=90s >/dev/null && echo\
+      \ \"$p\"\n}\nRESTORE_DIR=$(kubectl get configmap etcd-drill -o jsonpath='{.data.restoreDir}')\n\
+      echo \"Restoring into $RESTORE_DIR\"\nkubectl create configmap after-backup --from-literal=created=after-the-snapshot\n\
+      CP=$(node_pod cka-14d-control-plane)\n# One node-side command: restore into a NEW dir, then repoint\
+      \ only the data volume's hostPath\n# (\"mountPath:\" and \"--data-dir=\" stay /var/lib/etcd). The\
+      \ API may time out while etcd\n# restarts; the commands still finish on the node.\nkubectl exec\
+      \ \"$CP\" -- chroot /host sh -c \"\n  etcdutl snapshot restore /opt/cka-etcd/backup.db --data-dir\
+      \ $RESTORE_DIR 2>&1 | tail -1 &&\n  sed -E -i 's#^( +path: )/var/lib/etcd.*#\\1$RESTORE_DIR#' /etc/kubernetes/manifests/etcd.yaml\
+      \ &&\n  grep -E '^ +path: /var/lib/etcd' /etc/kubernetes/manifests/etcd.yaml\"         || echo \"\
+      (API hiccup while etcd restarts; check the node state below)\"\nsleep 40\nuntil kubectl get --raw=/readyz\
+      \ >/dev/null 2>&1; do sleep 5; done\nkubectl exec \"$CP\" -- chroot /host grep -E '^ +path: /var/lib/etcd'\
+      \ /etc/kubernetes/manifests/etcd.yaml\n# Restart the control plane so nothing serves pre-restore\
+      \ cached state. kube-apiserver goes\n# last because this exec session runs through it. Repeat until\
+      \ it really started after etcd.\nstarted() { kubectl -n kube-system get pod \"$1-cka-14d-control-plane\"\
+      \ -o jsonpath='{.status.containerStatuses[0].state.running.startedAt}' 2>/dev/null; }\nfor attempt\
+      \ in 1 2 3; do\n  [ \"$(started kube-apiserver)\" \\> \"$(started etcd)\" ] && break\n  kubectl\
+      \ exec \"$CP\" -- chroot /host sh -c '\n    for c in kube-scheduler kube-controller-manager kube-apiserver;\
+      \ do\n      crictl stop $(crictl ps --name \"^$c$\" -q) >/dev/null\n    done' || true\n  sleep 30\n\
+      \  until kubectl get --raw=/readyz >/dev/null 2>&1; do sleep 5; done\n  sleep 10\ndone\necho \"\
+      etcd started $(started etcd), kube-apiserver started $(started kube-apiserver)\"\nkubectl get configmap\
+      \ keep-me\nkubectl get configmap after-backup || echo \"after-backup is gone: restore worked\"\n\
+      kubectl wait --for=condition=Ready nodes --all --timeout=180s\n"
+  '15.3':
     docs:
-      - title: Certificate management with kubeadm
-        url: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
-    hint: >-
-      `kubeadm certs check-expiration` must run on the control plane (it reads
-      `/etc/kubernetes/pki`). `kubeadm certs renew <name>` renews one, followed by a restart of the
-      component that uses it.
+    - title: Certificate management with kubeadm
+      url: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
+    hint: '`kubeadm certs check-expiration` must run on the control plane (it reads `/etc/kubernetes/pki`).
+      `kubeadm certs renew <name>` renews one, followed by a restart of the component that uses it.'
     automated: true
-    solution: |
-      CP=$(kubectl get pods -o name | grep node-debugger-cka-14d-control-plane | head -1 || true)
-      if [ -z "$CP" ]; then
-        kubectl debug node/cka-14d-control-plane --image=busybox:1.36 --profile=sysadmin -- sleep 3600 >/dev/null
-        CP=$(kubectl get pods -o name | grep node-debugger-cka-14d-control-plane | head -1 || true)
-      fi
-      kubectl wait --for=condition=Ready "$CP" --timeout=90s >/dev/null
-      kubectl exec "$CP" -- chroot /host kubeadm certs check-expiration | tee answers/day15-certs.txt
-  "15.4":
+    solution: "CP=$(kubectl get pods -o name | grep node-debugger-cka-14d-control-plane | head -1 || true)\n\
+      if [ -z \"$CP\" ]; then\n  kubectl debug node/cka-14d-control-plane --image=busybox:1.36 --profile=sysadmin\
+      \ -- sleep 3600 >/dev/null\n  CP=$(kubectl get pods -o name | grep node-debugger-cka-14d-control-plane\
+      \ | head -1 || true)\nfi\nkubectl wait --for=condition=Ready \"$CP\" --timeout=90s >/dev/null\n\
+      kubectl exec \"$CP\" -- chroot /host kubeadm certs check-expiration | tee answers/day15-certs.txt\n"
+  '15.4':
     docs:
-      - title: Certificates and Certificate Signing Requests — normal user
-        url: https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/#normal-user
-      - title: Using RBAC authorization
-        url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
-      - title: Configure access to multiple clusters
-        url: https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/
-    hint: >-
-      CN becomes the user name and O the group. The CSR object wants the PEM base64-encoded on one
+    - title: Certificates and Certificate Signing Requests — normal user
+      url: https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/#normal-user
+    - title: Using RBAC authorization
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    - title: Configure access to multiple clusters
+      url: https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/
+    hint: CN becomes the user name and O the group. The CSR object wants the PEM base64-encoded on one
       line (`base64 -w0`). After `kubectl certificate approve`, read `.status.certificate`, then build
       the kubeconfig with `kubectl config --kubeconfig=<file> set-cluster/set-credentials/set-context`.
     automated: true
-    solution: |
-      openssl genrsa -out answers/day15-jane.key 2048
-      openssl req -new -key answers/day15-jane.key -subj "/CN=jane/O=cka-devs" -out answers/day15-jane.csr
-      kubectl apply -f - <<EOF
-      apiVersion: certificates.k8s.io/v1
-      kind: CertificateSigningRequest
-      metadata:
-        name: jane
-      spec:
-        request: $(base64 -w0 < answers/day15-jane.csr)
-        signerName: kubernetes.io/kube-apiserver-client
-        expirationSeconds: 86400
-        usages: [client auth]
-      EOF
-      kubectl certificate approve jane
-      until [ -n "$(kubectl get csr jane -o jsonpath='{.status.certificate}')" ]; do sleep 2; done
-      kubectl get csr jane -o jsonpath='{.status.certificate}' | base64 -d > answers/day15-jane.crt
-      kubectl create role jane-pods --verb=get,list,watch --resource=pods
-      kubectl create rolebinding jane-binding --role=jane-pods --user=jane
-      # Kubeconfig for jane: same server and CA as the lab, jane's own key + certificate.
-      KCFG=answers/day15-jane.kubeconfig
-      SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
-      kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > /tmp/lab-ca.crt
-      kubectl config --kubeconfig=$KCFG set-cluster cka-lab --server="$SERVER" --certificate-authority=/tmp/lab-ca.crt --embed-certs=true
-      kubectl config --kubeconfig=$KCFG set-credentials jane --client-key=answers/day15-jane.key --client-certificate=answers/day15-jane.crt --embed-certs=true
-      kubectl config --kubeconfig=$KCFG set-context jane --cluster=cka-lab --user=jane --namespace=cka-d15
-      kubectl config --kubeconfig=$KCFG use-context jane
-      kubectl --kubeconfig=$KCFG get pods                                   # allowed
-      kubectl --kubeconfig=$KCFG delete pod nothing 2>&1 | grep -i forbidden || true   # forbidden
-  "15.5":
+    solution: "openssl genrsa -out answers/day15-jane.key 2048\nopenssl req -new -key answers/day15-jane.key\
+      \ -subj \"/CN=jane/O=cka-devs\" -out answers/day15-jane.csr\nkubectl apply -f - <<EOF\napiVersion:\
+      \ certificates.k8s.io/v1\nkind: CertificateSigningRequest\nmetadata:\n  name: jane\nspec:\n  request:\
+      \ $(base64 -w0 < answers/day15-jane.csr)\n  signerName: kubernetes.io/kube-apiserver-client\n  expirationSeconds:\
+      \ 86400\n  usages: [client auth]\nEOF\nkubectl certificate approve jane\nuntil [ -n \"$(kubectl\
+      \ get csr jane -o jsonpath='{.status.certificate}')\" ]; do sleep 2; done\nkubectl get csr jane\
+      \ -o jsonpath='{.status.certificate}' | base64 -d > answers/day15-jane.crt\nkubectl create role\
+      \ jane-pods --verb=get,list,watch --resource=pods\nkubectl create rolebinding jane-binding --role=jane-pods\
+      \ --user=jane\n# Kubeconfig for jane: same server and CA as the lab, jane's own key + certificate.\n\
+      KCFG=answers/day15-jane.kubeconfig\nSERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')\n\
+      kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}'\
+      \ | base64 -d > /tmp/lab-ca.crt\nkubectl config --kubeconfig=$KCFG set-cluster cka-lab --server=\"\
+      $SERVER\" --certificate-authority=/tmp/lab-ca.crt --embed-certs=true\nkubectl config --kubeconfig=$KCFG\
+      \ set-credentials jane --client-key=answers/day15-jane.key --client-certificate=answers/day15-jane.crt\
+      \ --embed-certs=true\nkubectl config --kubeconfig=$KCFG set-context jane --cluster=cka-lab --user=jane\
+      \ --namespace=cka-d15\nkubectl config --kubeconfig=$KCFG use-context jane\nkubectl --kubeconfig=$KCFG\
+      \ get pods                                   # allowed\nkubectl --kubeconfig=$KCFG delete pod nothing\
+      \ 2>&1 | grep -i forbidden || true   # forbidden\n"
+  '15.5':
     docs:
-      - title: Create static Pods
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
-      - title: Kubelet configuration (staticPodPath)
-        url: https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/
-    hint: >-
-      `grep staticPodPath /var/lib/kubelet/config.yaml` on the worker. Drop a Pod manifest there
-      (with `namespace: cka-d15`); kubelet starts it and publishes a mirror Pod named
-      `<pod>-<node>`. Delete the file to stop it — deleting the mirror Pod does nothing.
+    - title: Create static Pods
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
+    - title: Kubelet configuration (staticPodPath)
+      url: https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/
+    hint: '`grep staticPodPath /var/lib/kubelet/config.yaml` on the worker. Drop a Pod manifest there
+      (with `namespace: cka-d15`); kubelet starts it and publishes a mirror Pod named `<pod>-<node>`.
+      Delete the file to stop it — deleting the mirror Pod does nothing.'
     automated: true
-    solution: |
-      W=$(kubectl get pods -o name | grep node-debugger-cka-14d-worker | grep -v worker2 | head -1 || true)
-      if [ -z "$W" ]; then
-        kubectl debug node/cka-14d-worker --image=busybox:1.36 --profile=sysadmin -- sleep 3600 >/dev/null
-        W=$(kubectl get pods -o name | grep node-debugger-cka-14d-worker | grep -v worker2 | head -1 || true)
-      fi
-      kubectl wait --for=condition=Ready "$W" --timeout=90s >/dev/null
-      kubectl exec "$W" -- chroot /host grep staticPodPath /var/lib/kubelet/config.yaml
-      kubectl exec -i "$W" -- chroot /host sh -c 'cat > /etc/kubernetes/manifests/static-web.yaml' <<'EOF'
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: static-web
-        namespace: cka-d15
-      spec:
-        containers:
-        - name: nginx
-          image: nginx:1.27
-      EOF
-      until kubectl get pod static-web-cka-14d-worker >/dev/null 2>&1; do sleep 3; done
-      kubectl wait --for=condition=Ready pod/static-web-cka-14d-worker --timeout=120s
-      kubectl get pod static-web-cka-14d-worker -o wide
+    solution: "W=$(kubectl get pods -o name | grep node-debugger-cka-14d-worker | grep -v worker2 | head\
+      \ -1 || true)\nif [ -z \"$W\" ]; then\n  kubectl debug node/cka-14d-worker --image=busybox:1.36\
+      \ --profile=sysadmin -- sleep 3600 >/dev/null\n  W=$(kubectl get pods -o name | grep node-debugger-cka-14d-worker\
+      \ | grep -v worker2 | head -1 || true)\nfi\nkubectl wait --for=condition=Ready \"$W\" --timeout=90s\
+      \ >/dev/null\nkubectl exec \"$W\" -- chroot /host grep staticPodPath /var/lib/kubelet/config.yaml\n\
+      kubectl exec -i \"$W\" -- chroot /host sh -c 'cat > /etc/kubernetes/manifests/static-web.yaml' <<'EOF'\n\
+      apiVersion: v1\nkind: Pod\nmetadata:\n  name: static-web\n  namespace: cka-d15\nspec:\n  containers:\n\
+      \  - name: nginx\n    image: nginx:1.27\nEOF\nuntil kubectl get pod static-web-cka-14d-worker >/dev/null\
+      \ 2>&1; do sleep 3; done\nkubectl wait --for=condition=Ready pod/static-web-cka-14d-worker --timeout=120s\n\
+      kubectl get pod static-web-cka-14d-worker -o wide\n"
+  '15.6':
+    docs:
+    - title: Give an application least-privilege access — Kubernetes documentation
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    hint: Bind a Role to a ServiceAccount subject in the same namespace. Test effective permissions with
+      kubectl auth can-i --as=system:serviceaccount:NAMESPACE:NAME; a denied can-i exits 1, which is expected.
+    solution: "set -e\n\nkubectl -n cka-d15-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ServiceAccount\n\
+      metadata:\n  name: lab06-reader\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n\
+      \  name: lab06-read\nrules:\n- apiGroups:\n  - ''\n  resources:\n  - pods\n  - configmaps\n  verbs:\n\
+      \  - get\n  - list\n  - watch\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\n\
+      metadata:\n  name: lab06-binding\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n\
+      \  name: lab06-read\nsubjects:\n- kind: ServiceAccount\n  name: lab06-reader\n  namespace: cka-d15-workshop\n\
+      ---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab06-inspector\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n  serviceAccountName: lab06-reader\n  automountServiceAccountToken:\
+      \ false\nMANIFEST\nkubectl -n cka-d15-workshop wait --for=condition=Ready pod/lab06-inspector --timeout=180s\n\
+      : > answers/day15-lab06.txt\nprintf \"list pods: \" >> answers/day15-lab06.txt; kubectl -n cka-d15-workshop\
+      \ auth can-i list pods --as=system:serviceaccount:cka-d15-workshop:lab06-reader >> answers/day15-lab06.txt\
+      \ || true\nprintf \"get configmaps: \" >> answers/day15-lab06.txt; kubectl -n cka-d15-workshop auth\
+      \ can-i get configmaps --as=system:serviceaccount:cka-d15-workshop:lab06-reader >> answers/day15-lab06.txt\
+      \ || true\nprintf \"delete pods: \" >> answers/day15-lab06.txt; kubectl -n cka-d15-workshop auth\
+      \ can-i delete pods --as=system:serviceaccount:cka-d15-workshop:lab06-reader >> answers/day15-lab06.txt\
+      \ || true\nprintf \"get secrets: \" >> answers/day15-lab06.txt; kubectl -n cka-d15-workshop auth\
+      \ can-i get secrets --as=system:serviceaccount:cka-d15-workshop:lab06-reader >> answers/day15-lab06.txt\
+      \ || true\n"
+    automated: true
+  '15.7':
+    docs:
+    - title: Assemble a read-only projected configuration — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/
+    hint: A projected volume accepts configMap, secret and downwardAPI sources together. Use each source
+      items mapping to rename its output file and set readOnly on the container mount.
+    solution: "set -e\n\nkubectl -n cka-d15-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab07-config\ndata:\n  APP_ENV: stage\n---\napiVersion: v1\nkind: Secret\nmetadata:\n\
+      \  name: lab07-secret\ntype: Opaque\nstringData:\n  API_KEY: practice-key\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: lab07-agent\n  labels:\n    app: lab07-agent\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    volumeMounts:\n    - name: settings\n      mountPath: /settings\n      readOnly: true\n   \
+      \ command:\n    - sh\n    - -c\n    - sleep 86400\n  volumes:\n  - name: settings\n    projected:\n\
+      \      sources:\n      - configMap:\n          name: lab07-config\n          items:\n          -\
+      \ key: APP_ENV\n            path: environment\n      - secret:\n          name: lab07-secret\n \
+      \         items:\n          - key: API_KEY\n            path: api-key\n      - downwardAPI:\n  \
+      \        items:\n          - path: pod-name\n            fieldRef:\n              fieldPath: metadata.name\n\
+      MANIFEST\nkubectl -n cka-d15-workshop wait --for=condition=Ready pod/lab07-agent --timeout=180s\n\
+      kubectl -n cka-d15-workshop exec lab07-agent -- cat /settings/environment /settings/pod-name > answers/day15-lab07.txt\n"
+    automated: true
+  '15.8':
+    docs:
+    - title: Run a restricted application with writable scratch space — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+    hint: The root filesystem can stay read-only if writable work moves to an emptyDir. fsGroup grants
+      access to the volume for the non-root process; use id -u inside the running container to verify
+      identity.
+    solution: "set -e\n\nkubectl -n cka-d15-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ServiceAccount\n\
+      metadata:\n  name: lab08-app\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab08-secure\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: app\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - echo secure-ready >\
+      \ /scratch/status; sleep 86400\n    securityContext:\n      allowPrivilegeEscalation: false\n  \
+      \    readOnlyRootFilesystem: true\n      capabilities:\n        drop:\n        - ALL\n      seccompProfile:\n\
+      \        type: RuntimeDefault\n    volumeMounts:\n    - name: scratch\n      mountPath: /scratch\n\
+      \  serviceAccountName: lab08-app\n  automountServiceAccountToken: false\n  securityContext:\n  \
+      \  runAsUser: 1000\n    runAsGroup: 3000\n    fsGroup: 2000\n    runAsNonRoot: true\n  volumes:\n\
+      \  - name: scratch\n    emptyDir: {}\nMANIFEST\nkubectl -n cka-d15-workshop wait --for=condition=Ready\
+      \ pod/lab08-secure --timeout=180s\nkubectl -n cka-d15-workshop get pod,serviceaccount > answers/day15-lab08.txt\n"
+    automated: true
+  '15.9':
+    docs:
+    - title: Place replicas across the worker nodes — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+    hint: Node affinity limits the eligible machines; Pod anti-affinity separates replicas within that
+      set. Keep the selector consistent with the Pod labels and use required rules for both constraints.
+    solution: "set -e\n\nkubectl -n cka-d15-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab09-spread\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab09-spread\n  template:\n    metadata:\n      labels:\n        app: lab09-spread\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n         \
+      \   memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n      affinity:\n\
+      \        nodeAffinity:\n          requiredDuringSchedulingIgnoredDuringExecution:\n            nodeSelectorTerms:\n\
+      \            - matchExpressions:\n              - key: kubernetes.io/hostname\n                operator:\
+      \ In\n                values:\n                - cka-14d-worker\n                - cka-14d-worker2\n\
+      \        podAntiAffinity:\n          requiredDuringSchedulingIgnoredDuringExecution:\n         \
+      \ - labelSelector:\n              matchLabels:\n                app: lab09-spread\n            topologyKey:\
+      \ kubernetes.io/hostname\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab09-spread\n\
+      spec:\n  selector:\n    app: lab09-spread\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\nMANIFEST\nkubectl -n cka-d15-workshop rollout status deployment/lab09-spread --timeout=180s\n\
+      kubectl -n cka-d15-workshop get pods -l app=lab09-spread -o wide > answers/day15-lab09.txt\n"
+    automated: true
+  '15.10':
+    docs:
+    - title: Give a stateful workload stable identity — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+    hint: The headless Service and StatefulSet must agree on serviceName. Use hostname from an init container
+      to seed each claim, then test each ordinal DNS name rather than the shared Service name.
+    solution: "set -e\n\nkubectl -n cka-d15-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: Service\n\
+      metadata:\n  name: lab10-headless\nspec:\n  selector:\n    app: lab10-archive\n  ports:\n  - name:\
+      \ http\n    port: 80\n    targetPort: 80\n  clusterIP: None\n---\napiVersion: apps/v1\nkind: StatefulSet\n\
+      metadata:\n  name: lab10-archive\nspec:\n  replicas: 2\n  serviceName: lab10-headless\n  selector:\n\
+      \    matchLabels:\n      app: lab10-archive\n  template:\n    metadata:\n      labels:\n       \
+      \ app: lab10-archive\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n   \
+      \   - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n          \
+      \  cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n            memory:\
+      \ 128Mi\n        volumeMounts:\n        - name: data\n          mountPath: /usr/share/nginx/html\n\
+      \      initContainers:\n      - name: seed\n        image: busybox:1.36\n        resources:\n  \
+      \        requests:\n            cpu: 25m\n            memory: 16Mi\n          limits:\n        \
+      \    cpu: 200m\n            memory: 128Mi\n        command:\n        - sh\n        - -c\n      \
+      \  - hostname > /data/index.html\n        volumeMounts:\n        - name: data\n          mountPath:\
+      \ /data\n  volumeClaimTemplates:\n  - metadata:\n      name: data\n    spec:\n      accessModes:\n\
+      \      - ReadWriteOnce\n      resources:\n        requests:\n          storage: 100Mi\n---\napiVersion:\
+      \ v1\nkind: Pod\nmetadata:\n  name: lab10-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d15-workshop rollout status statefulset/lab10-archive\
+      \ --timeout=180s\nkubectl -n cka-d15-workshop wait --for=condition=Ready pod/lab10-client --timeout=180s\n\
+      : > answers/day15-lab10.txt\nkubectl -n cka-d15-workshop exec lab10-client -- wget -T 3 -qO- http://lab10-archive-0.lab10-headless\
+      \ >> answers/day15-lab10.txt\nkubectl -n cka-d15-workshop exec lab10-client -- wget -T 3 -qO- http://lab10-archive-1.lab10-headless\
+      \ >> answers/day15-lab10.txt\n"
+    automated: true
+  '15.11':
+    docs:
+    - title: Protect availability during voluntary disruption — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+    hint: A PDB only counts healthy selected Pods. Its selector must match the template labels, and status.disruptionsAllowed
+      may take a few seconds to catch up after the rollout.
+    solution: "set -e\n\nkubectl -n cka-d15-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab11-frontend\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n\
+      \      app: lab11-frontend\n  template:\n    metadata:\n      labels:\n        app: lab11-frontend\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n         \
+      \   memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n        readinessProbe:\n\
+      \          httpGet:\n            path: /\n            port: 80\n          periodSeconds: 2\n---\n\
+      apiVersion: v1\nkind: Service\nmetadata:\n  name: lab11-frontend\nspec:\n  selector:\n    app: lab11-frontend\n\
+      \  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: policy/v1\nkind: PodDisruptionBudget\n\
+      metadata:\n  name: lab11-budget\nspec:\n  minAvailable: 2\n  selector:\n    matchLabels:\n     \
+      \ app: lab11-frontend\nMANIFEST\nkubectl -n cka-d15-workshop rollout status deployment/lab11-frontend\
+      \ --timeout=180s\nkubectl -n cka-d15-workshop get deployment,poddisruptionbudget,service > answers/day15-lab11.txt\n"
+    automated: true
+  '15.12':
+    docs:
+    - title: Schedule and test a maintenance job — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+    hint: A suspended CronJob still supplies a template for kubectl create job --from=cronjob/NAME. Set
+      the environment reference in jobTemplate.spec.template.spec, not at the CronJob top level.
+    solution: "set -e\n\nkubectl -n cka-d15-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab12-config\ndata:\n  MESSAGE: maintenance-ok\n---\napiVersion: batch/v1\nkind:\
+      \ CronJob\nmetadata:\n  name: lab12-maintenance\nspec:\n  schedule: '*/15 * * * *'\n  concurrencyPolicy:\
+      \ Forbid\n  suspend: true\n  successfulJobsHistoryLimit: 2\n  failedJobsHistoryLimit: 1\n  jobTemplate:\n\
+      \    spec:\n      template:\n        spec:\n          restartPolicy: Never\n          containers:\n\
+      \          - name: run\n            image: busybox:1.36\n            resources:\n              requests:\n\
+      \                cpu: 25m\n                memory: 16Mi\n              limits:\n               \
+      \ cpu: 200m\n                memory: 128Mi\n            command:\n            - sh\n           \
+      \ - -c\n            - echo \"$MESSAGE\"\n            env:\n            - name: MESSAGE\n       \
+      \       valueFrom:\n                configMapKeyRef:\n                  name: lab12-config\n   \
+      \               key: MESSAGE\nMANIFEST\nkubectl -n cka-d15-workshop create job lab12-once --from=cronjob/lab12-maintenance\n\
+      kubectl -n cka-d15-workshop wait --for=condition=Complete job/lab12-once --timeout=180s\nkubectl\
+      \ -n cka-d15-workshop logs job/lab12-once > answers/day15-lab12.txt\n"
+    automated: true

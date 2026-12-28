@@ -53,34 +53,41 @@ ensure_node_etcdctl() {
 # Cluster-scoped objects and node files a day may leave behind.
 cleanup_cluster_scope() {
   case "$1" in
-    04) kubectl delete pv cka-d04-local-pv --ignore-not-found --wait=false ;;
+    04) kubectl delete pv cka-d04-local-pv --ignore-not-found --wait=false
+        kubectl delete storageclass cka-d04-delayed --ignore-not-found ;;
     06) kubectl delete clusterrole,clusterrolebinding cka-d06-node-reader --ignore-not-found ;;
     15) node_exec cka-14d-worker rm -f /etc/kubernetes/manifests/static-web.yaml
         node_exec cka-14d-control-plane rm -rf /opt/cka-etcd
         kubectl delete csr jane --ignore-not-found ;;
     16) kubectl delete priorityclass critical-batch --ignore-not-found ;;
-    18) kubectl delete namespace cka-d18-frontend --ignore-not-found --wait=false ;;
-    20) kubectl delete crd backups.cka.io --ignore-not-found ;;
+    18) kubectl delete namespace cka-d18-frontend --ignore-not-found --wait=true --timeout=180s ;;
+    20) kubectl delete crd backups.cka.io webapps.training.cka.io --ignore-not-found ;;
   esac
 }
 cleanup_day() {
   require_lab_cluster
   local ns
   ns="$(ns_for_day "$1")"
+  # Stop all tabs for this day before removing files or Kubernetes resources.
+  python3 "$LAB_ROOT/lib/session_files.py" stop "$((10#$1))"
   # Static Pods must go before their namespace, or the kubelet keeps recreating mirror Pods.
   cleanup_cluster_scope "$1"
   kubectl delete namespace "$ns" --ignore-not-found --wait=true --timeout=180s
+  kubectl delete namespace "${ns}-workshop" --ignore-not-found --wait=true --timeout=180s
+  python3 "$LAB_ROOT/lib/workshops.py" end "$1"
   restore_day_nodes "$1"
   echo "Deleted namespace $ns."
 }
 reset_day() {
+  # End other days first, even for direct CLI starts or after reopening the browser.
+  python3 "$LAB_ROOT/lib/day_session.py" "$((10#$1))"
   cleanup_day "$1"
   local ns
   ns="$(ns_for_day "$1")"
   kubectl create namespace "$ns"
   kubectl label namespace "$ns" app.kubernetes.io/part-of=cka-14day-practice --overwrite
   export NS="$ns"
-  mkdir -p "$LAB_ROOT/answers"
+  python3 "$LAB_ROOT/lib/session_files.py" prepare "$((10#$1))" >/dev/null
   echo "Preparing namespace: $ns"
 }
 wait_rollout() { kubectl -n "$NS" rollout status "deployment/$1" --timeout=120s; }

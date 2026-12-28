@@ -17,3 +17,6 @@ kubectl -n "$NS" run other-client --image=busybox:1.36 --labels=role=other --com
 kubectl -n "$NS" rollout status deployment/web --timeout=120s
 kubectl -n "$NS" rollout status deployment/api --timeout=120s
 echo "Day 18 ready. Read: $ROOT/days/day18/TASKS.md"
+
+# Seed the independent multi-step workshops for exercises 6?12.
+python3 "$ROOT/lib/workshops.py" seed 18

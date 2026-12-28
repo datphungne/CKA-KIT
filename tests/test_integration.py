@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 
 import pytest
+from curriculum import exercise_count
 
 BASE = os.environ.get('CKA_URL', 'http://127.0.0.1:8765')
 HEADERS = {'Content-Type': 'application/json', 'Origin': BASE}
@@ -69,7 +70,7 @@ def test_day_lifecycle(day):
     verify = run_action('verify', day)
     assert 'Summary:' in verify['output'], verify['output'][-3000:]
     results = re.findall(rf'\[(PASS|FAIL|MANUAL)\]\s+{day:02d}\.(\d+)', verify['output'])
-    assert len(results) == 5, verify['output'][-3000:]
+    assert len(results) == exercise_count(day), verify['output'][-3000:]
     assert 'checker exception' not in verify['output'], verify['output'][-3000:]
     # Freshly seeded labs are unsolved: nothing may be auto-marked as passed.
     assert all(state != 'PASS' for state, _ in results), results
@@ -109,7 +110,8 @@ users:
 
 
 def test_grader_never_executes_learner_kubeconfig_plugins():
-    target = '/workspace/answers/day11-kubeconfig.yaml'
+    target = '/workspace/answers/day11/answers/day11-kubeconfig.yaml'
+    assert docker('exec', 'cka-kit-console-1', 'python3', '/workspace/lib/session_files.py', 'prepare', '11').returncode == 0
     assert docker('exec', 'cka-kit-console-1', 'test', '-e', target).returncode != 0, 'refusing to overwrite a real answer'
     assert docker('exec', '-i', 'cka-kit-console-1', 'sh', '-c', f'cat > {target}', stdin=MALICIOUS_KUBECONFIG).returncode == 0
     try:

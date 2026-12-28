@@ -1,125 +1,265 @@
-# Progressive help for Day 09 (speed challenge). Solutions assume namespace cka-d09 is the default.
 exercises:
-  "09.1":
+  '09.1':
     docs:
-      - title: Deployments — rolling update strategy
-        url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment
-    hint: >-
-      Generate with `kubectl create deployment ... --dry-run=client -o yaml`, then add
-      `spec.strategy.type: RollingUpdate` and `rollingUpdate: {maxUnavailable: 1, maxSurge: 1}`.
+    - title: Deployments — rolling update strategy
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment
+    hint: 'Generate with `kubectl create deployment ... --dry-run=client -o yaml`, then add `spec.strategy.type:
+      RollingUpdate` and `rollingUpdate: {maxUnavailable: 1, maxSurge: 1}`.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: payments
-      spec:
-        replicas: 4
-        strategy:
-          type: RollingUpdate
-          rollingUpdate: {maxUnavailable: 1, maxSurge: 1}
-        selector:
-          matchLabels: {app: payments}
-        template:
-          metadata:
-            labels: {app: payments}
-          spec:
-            containers:
-            - name: nginx
-              image: nginx:1.27
-      EOF
-      kubectl rollout status deployment/payments --timeout=180s
-  "09.2":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: payments\n\
+      spec:\n  replicas: 4\n  strategy:\n    type: RollingUpdate\n    rollingUpdate: {maxUnavailable:\
+      \ 1, maxSurge: 1}\n  selector:\n    matchLabels: {app: payments}\n  template:\n    metadata:\n \
+      \     labels: {app: payments}\n    spec:\n      containers:\n      - name: nginx\n        image:\
+      \ nginx:1.27\nEOF\nkubectl rollout status deployment/payments --timeout=180s\n"
+  '09.2':
     docs:
-      - title: Using RBAC authorization
-        url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
-    hint: >-
-      Three imperative commands: `create serviceaccount`, `create role --verb=get,list
-      --resource=configmaps`, `create rolebinding --serviceaccount=cka-d09:viewer`.
+    - title: Using RBAC authorization
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    hint: 'Three imperative commands: `create serviceaccount`, `create role --verb=get,list --resource=configmaps`,
+      `create rolebinding --serviceaccount=cka-d09:viewer`.'
     automated: true
-    solution: |
-      kubectl create serviceaccount viewer
+    solution: 'kubectl create serviceaccount viewer
+
       kubectl create role config-reader --verb=get,list --resource=configmaps
+
       kubectl create rolebinding viewer-config --role=config-reader --serviceaccount=cka-d09:viewer
+
       kubectl auth can-i list configmaps --as=system:serviceaccount:cka-d09:viewer               # yes
+
       kubectl auth can-i get secrets --as=system:serviceaccount:cka-d09:viewer || true           # no
-  "09.3":
+
+      '
+  '09.3':
     docs:
-      - title: Network Policies
-        url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
-    hint: >-
-      Same shape as Day 03: `podSelector` = `app=db`, one ingress rule `from: podSelector role=api`,
-      `ports: TCP 80`. Test with `kubectl exec <client> -- wget -T 3 <db-pod-ip>`.
+    - title: Network Policies
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: 'Same shape as Day 03: `podSelector` = `app=db`, one ingress rule `from: podSelector role=api`,
+      `ports: TCP 80`. Test with `kubectl exec <client> -- wget -T 3 <db-pod-ip>`.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: networking.k8s.io/v1
-      kind: NetworkPolicy
-      metadata:
-        name: db-allow-api
-      spec:
-        podSelector:
-          matchLabels: {app: db}
-        policyTypes: [Ingress]
-        ingress:
-        - from:
-          - podSelector:
-              matchLabels: {role: api}
-          ports:
-          - {protocol: TCP, port: 80}
-      EOF
-      DB_IP=$(kubectl get pods -l app=db -o jsonpath='{.items[0].status.podIP}')
-      sleep 5
-      kubectl exec role-client -- wget -T 3 -q -O /dev/null "http://$DB_IP" && echo "role-client: allowed"
-      kubectl exec random-client -- wget -T 3 -q -O /dev/null "http://$DB_IP" || echo "random-client: blocked"
-  "09.4":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n\
+      \  name: db-allow-api\nspec:\n  podSelector:\n    matchLabels: {app: db}\n  policyTypes: [Ingress]\n\
+      \  ingress:\n  - from:\n    - podSelector:\n        matchLabels: {role: api}\n    ports:\n    -\
+      \ {protocol: TCP, port: 80}\nEOF\nDB_IP=$(kubectl get pods -l app=db -o jsonpath='{.items[0].status.podIP}')\n\
+      sleep 5\nkubectl exec role-client -- wget -T 3 -q -O /dev/null \"http://$DB_IP\" && echo \"role-client:\
+      \ allowed\"\nkubectl exec random-client -- wget -T 3 -q -O /dev/null \"http://$DB_IP\" || echo \"\
+      random-client: blocked\"\n"
+  '09.4':
     docs:
-      - title: Configure a Pod to use a PersistentVolume
-        url: https://kubernetes.io/docs/tutorials/configuration/configure-persistent-volume-storage/
-      - title: Dynamic volume provisioning
-        url: https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/
-    hint: >-
-      Use the default `standard` class; the claim binds once `payments-writer` mounts it
-      (WaitForFirstConsumer).
+    - title: Configure a Pod to use a PersistentVolume
+      url: https://kubernetes.io/docs/tutorials/configuration/configure-persistent-volume-storage/
+    - title: Dynamic volume provisioning
+      url: https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/
+    hint: Use the default `standard` class; the claim binds once `payments-writer` mounts it (WaitForFirstConsumer).
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: PersistentVolumeClaim
-      metadata:
-        name: payments-data
-      spec:
-        storageClassName: standard
-        accessModes: [ReadWriteOnce]
-        resources:
-          requests: {storage: 2Gi}
-      ---
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: payments-writer
-      spec:
-        containers:
-        - name: main
-          image: busybox:1.36
-          command: ["sh", "-c", "sleep 86400"]
-          volumeMounts:
-          - {name: data, mountPath: /var/lib/data}
-        volumes:
-        - name: data
-          persistentVolumeClaim: {claimName: payments-data}
-      EOF
-      kubectl wait --for=condition=Ready pod/payments-writer --timeout=180s
-      kubectl get pvc payments-data
-  "09.5":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name:\
+      \ payments-data\nspec:\n  storageClassName: standard\n  accessModes: [ReadWriteOnce]\n  resources:\n\
+      \    requests: {storage: 2Gi}\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: payments-writer\n\
+      spec:\n  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"\
+      sleep 86400\"]\n    volumeMounts:\n    - {name: data, mountPath: /var/lib/data}\n  volumes:\n  -\
+      \ name: data\n    persistentVolumeClaim: {claimName: payments-data}\nEOF\nkubectl wait --for=condition=Ready\
+      \ pod/payments-writer --timeout=180s\nkubectl get pvc payments-data\n"
+  '09.5':
     docs:
-      - title: Debug Services
-        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
-    hint: >-
-      Look up the labels of the `api` Pods and set the Service selector to match them exactly.
+    - title: Debug Services
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+    hint: Look up the labels of the `api` Pods and set the Service selector to match them exactly.
     automated: true
-    solution: |
-      kubectl get deployment api -o jsonpath='{.spec.selector.matchLabels}{"\n"}'
-      kubectl patch service bad-svc -p '{"spec":{"selector":{"app":"api"}}}'
+    solution: 'kubectl get deployment api -o jsonpath=''{.spec.selector.matchLabels}{"\n"}''
+
+      kubectl patch service bad-svc -p ''{"spec":{"selector":{"app":"api"}}}''
+
       kubectl get endpointslice -l kubernetes.io/service-name=bad-svc
+
+      '
+  '09.6':
+    docs:
+    - title: Release a configured application — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+    hint: Build the ConfigMap and Secret first, then use valueFrom key references in the Pod template.
+      Match the Service selector to the Deployment and wait for readiness before testing from a client.
+    solution: "set -e\n\nkubectl -n cka-d09-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab06-settings\ndata:\n  MODE: production\n  REGION: local\n---\napiVersion:\
+      \ v1\nkind: Secret\nmetadata:\n  name: lab06-credentials\ntype: Opaque\nstringData:\n  TOKEN: practice-token\n\
+      ---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab06-api\nspec:\n  replicas: 2\n\
+      \  selector:\n    matchLabels:\n      app: lab06-api\n  template:\n    metadata:\n      labels:\n\
+      \        app: lab06-api\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n\
+      \      - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n       \
+      \     cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n           \
+      \ memory: 128Mi\n        env:\n        - name: MODE\n          valueFrom:\n            configMapKeyRef:\n\
+      \              name: lab06-settings\n              key: MODE\n        - name: REGION\n         \
+      \ valueFrom:\n            configMapKeyRef:\n              name: lab06-settings\n              key:\
+      \ REGION\n        - name: TOKEN\n          valueFrom:\n            secretKeyRef:\n             \
+      \ name: lab06-credentials\n              key: TOKEN\n        readinessProbe:\n          httpGet:\n\
+      \            path: /\n            port: 80\n          initialDelaySeconds: 1\n          periodSeconds:\
+      \ 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab06-api\nspec:\n  selector:\n    app:\
+      \ lab06-api\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: lab06-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d09-workshop rollout status deployment/lab06-api\
+      \ --timeout=180s\nkubectl -n cka-d09-workshop wait --for=condition=Ready pod/lab06-client --timeout=180s\n\
+      kubectl -n cka-d09-workshop exec deploy/lab06-api -- printenv MODE REGION > answers/day09-lab06.txt\n\
+      kubectl -n cka-d09-workshop get deploy lab06-api >> answers/day09-lab06.txt\n"
+    automated: true
+  '09.7':
+    docs:
+    - title: Restrict backend traffic to approved clients — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: Select the backend, not the entire namespace. An ingress policy on those Pods isolates them;
+      one podSelector peer then admits only the trusted client. Test both the allowed and denied path.
+    solution: "set -e\n\nkubectl -n cka-d09-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab07-backend\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab07-backend\n  template:\n    metadata:\n      labels:\n        app: lab07-backend\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n         \
+      \   memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n---\napiVersion:\
+      \ v1\nkind: Service\nmetadata:\n  name: lab07-backend\nspec:\n  selector:\n    app: lab07-backend\n\
+      \  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: lab07-trusted\n  labels:\n    access: lab07-approved\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: lab07-outsider\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n\
+      \    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - sleep 86400\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name:\
+      \ lab07-backend-ingress\nspec:\n  podSelector:\n    matchLabels:\n      app: lab07-backend\n  policyTypes:\n\
+      \  - Ingress\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          access:\
+      \ lab07-approved\n    ports:\n    - protocol: TCP\n      port: 80\nMANIFEST\nkubectl -n cka-d09-workshop\
+      \ rollout status deployment/lab07-backend --timeout=180s\nkubectl -n cka-d09-workshop wait --for=condition=Ready\
+      \ pod/lab07-trusted --timeout=180s\nkubectl -n cka-d09-workshop wait --for=condition=Ready pod/lab07-outsider\
+      \ --timeout=180s\nkubectl -n cka-d09-workshop exec lab07-trusted -- wget -T 3 -qO- http://lab07-backend\
+      \ >/dev/null\necho \"trusted: allowed\" > answers/day09-lab07.txt\nif kubectl -n cka-d09-workshop\
+      \ exec lab07-outsider -- wget -T 3 -qO- http://lab07-backend >/dev/null 2>&1; then echo \"unexpected\
+      \ outsider access\" >&2; exit 1; else echo \"outsider: blocked\" >> answers/day09-lab07.txt; fi\n"
+    automated: true
+  '09.8':
+    docs:
+    - title: Persist and serve a generated page — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-persistent-volume-storage/
+    hint: With the local-path StorageClass, the PVC binds only after a consumer is scheduled. Mount the
+      claim in both containers and let the init container finish before nginx starts.
+    solution: "set -e\n\nkubectl -n cka-d09-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+      metadata:\n  name: lab08-data\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n\
+      \      storage: 100Mi\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab08-writer\n  labels:\n\
+      \    app: lab08-writer\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: web\n\
+      \    image: nginx:1.27\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    volumeMounts:\n    - name: data\n\
+      \      mountPath: /usr/share/nginx/html\n  initContainers:\n  - name: seed\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - test -f /data/index.html\
+      \ || printf persistent-order-42 > /data/index.html\n    volumeMounts:\n    - name: data\n      mountPath:\
+      \ /data\n  volumes:\n  - name: data\n    persistentVolumeClaim:\n      claimName: lab08-data\n---\n\
+      apiVersion: v1\nkind: Service\nmetadata:\n  name: lab08-writer\nspec:\n  selector:\n    app: lab08-writer\n\
+      \  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: lab08-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n\
+      \    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - sleep 86400\nMANIFEST\nkubectl -n cka-d09-workshop wait --for=condition=Ready pod/lab08-writer\
+      \ --timeout=180s\nkubectl -n cka-d09-workshop wait --for=condition=Ready pod/lab08-client --timeout=180s\n\
+      kubectl -n cka-d09-workshop exec lab08-client -- wget -T 3 -qO- http://lab08-writer > answers/day09-lab08.txt\n"
+    automated: true
+  '09.9':
+    docs:
+    - title: Give an application least-privilege access — Kubernetes documentation
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    hint: Bind a Role to a ServiceAccount subject in the same namespace. Test effective permissions with
+      kubectl auth can-i --as=system:serviceaccount:NAMESPACE:NAME; a denied can-i exits 1, which is expected.
+    solution: "set -e\n\nkubectl -n cka-d09-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ServiceAccount\n\
+      metadata:\n  name: lab09-reader\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n\
+      \  name: lab09-read\nrules:\n- apiGroups:\n  - ''\n  resources:\n  - pods\n  - configmaps\n  verbs:\n\
+      \  - get\n  - list\n  - watch\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\n\
+      metadata:\n  name: lab09-binding\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n\
+      \  name: lab09-read\nsubjects:\n- kind: ServiceAccount\n  name: lab09-reader\n  namespace: cka-d09-workshop\n\
+      ---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab09-inspector\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n  serviceAccountName: lab09-reader\n  automountServiceAccountToken:\
+      \ false\nMANIFEST\nkubectl -n cka-d09-workshop wait --for=condition=Ready pod/lab09-inspector --timeout=180s\n\
+      : > answers/day09-lab09.txt\nprintf \"list pods: \" >> answers/day09-lab09.txt; kubectl -n cka-d09-workshop\
+      \ auth can-i list pods --as=system:serviceaccount:cka-d09-workshop:lab09-reader >> answers/day09-lab09.txt\
+      \ || true\nprintf \"get configmaps: \" >> answers/day09-lab09.txt; kubectl -n cka-d09-workshop auth\
+      \ can-i get configmaps --as=system:serviceaccount:cka-d09-workshop:lab09-reader >> answers/day09-lab09.txt\
+      \ || true\nprintf \"delete pods: \" >> answers/day09-lab09.txt; kubectl -n cka-d09-workshop auth\
+      \ can-i delete pods --as=system:serviceaccount:cka-d09-workshop:lab09-reader >> answers/day09-lab09.txt\
+      \ || true\nprintf \"get secrets: \" >> answers/day09-lab09.txt; kubectl -n cka-d09-workshop auth\
+      \ can-i get secrets --as=system:serviceaccount:cka-d09-workshop:lab09-reader >> answers/day09-lab09.txt\
+      \ || true\n"
+    automated: true
+  '09.10':
+    docs:
+    - title: Cut traffic over to a green release — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    hint: Mount each index.html into nginx using subPath, and switch only the Service selector for cutover.
+      Verifying the green Pod directly does not prove that the live Service routes to it.
+    solution: "set -e\n\nkubectl -n cka-d09-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab10-blue-content\ndata:\n  index.html: release=blue\n---\napiVersion: apps/v1\n\
+      kind: Deployment\nmetadata:\n  name: lab10-blue\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n\
+      \      app: lab10-blue\n  template:\n    metadata:\n      labels:\n        app: lab10-blue\n   \
+      \ spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image:\
+      \ nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n            memory:\
+      \ 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n        volumeMounts:\n\
+      \        - name: page\n          mountPath: /usr/share/nginx/html/index.html\n          subPath:\
+      \ index.html\n      volumes:\n      - name: page\n        configMap:\n          name: lab10-blue-content\n\
+      ---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: lab10-green-content\ndata:\n  index.html:\
+      \ release=green\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab10-green\nspec:\n\
+      \  replicas: 1\n  selector:\n    matchLabels:\n      app: lab10-green\n  template:\n    metadata:\n\
+      \      labels:\n        app: lab10-green\n    spec:\n      terminationGracePeriodSeconds: 1\n  \
+      \    containers:\n      - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n\
+      \            cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n    \
+      \        memory: 128Mi\n        volumeMounts:\n        - name: page\n          mountPath: /usr/share/nginx/html/index.html\n\
+      \          subPath: index.html\n      volumes:\n      - name: page\n        configMap:\n       \
+      \   name: lab10-green-content\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab10-live\n\
+      spec:\n  selector:\n    app: lab10-green\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab10-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d09-workshop rollout\
+      \ status deployment/lab10-blue --timeout=180s\nkubectl -n cka-d09-workshop rollout status deployment/lab10-green\
+      \ --timeout=180s\nkubectl -n cka-d09-workshop wait --for=condition=Ready pod/lab10-client --timeout=180s\n\
+      kubectl -n cka-d09-workshop exec lab10-client -- wget -T 3 -qO- http://lab10-live > answers/day09-lab10.txt\n"
+    automated: true
+  '09.11':
+    docs:
+    - title: Run a reproducible batch calculation — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/job/
+    hint: Read COUNT from the mounted file inside the container rather than hard-coding the answer. A
+      Job is complete only after its process exits successfully; use logs job/NAME for the report.
+    solution: "set -e\n\nkubectl -n cka-d09-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab11-input\ndata:\n  COUNT: '7'\n---\napiVersion: batch/v1\nkind: Job\nmetadata:\n\
+      \  name: lab11-report\nspec:\n  backoffLimit: 2\n  completions: 1\n  template:\n    spec:\n    \
+      \  restartPolicy: Never\n      containers:\n      - name: calculate\n        image: busybox:1.36\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        command:\n        - sh\n\
+      \        - -c\n        - n=$(cat /input/COUNT); total=0; i=1; while [ \"$i\" -le \"$n\" ]; do total=$((total+i));\n\
+      \          i=$((i+1)); done; echo total=$total\n        volumeMounts:\n        - name: input\n \
+      \         mountPath: /input\n      volumes:\n      - name: input\n        configMap:\n         \
+      \ name: lab11-input\nMANIFEST\nkubectl -n cka-d09-workshop wait --for=condition=Complete job/lab11-report\
+      \ --timeout=180s\nkubectl -n cka-d09-workshop logs job/lab11-report > answers/day09-lab11.txt\n"
+    automated: true
+  '09.12':
+    docs:
+    - title: Separate startup, readiness and liveness — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    hint: All probes live under the container, but startupProbe controls when the other checks begin.
+      The Service resolves a string targetPort against named container ports; verify both definitions.
+    solution: "set -e\n\nkubectl -n cka-d09-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab12-health\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab12-health\n  template:\n    metadata:\n      labels:\n        app: lab12-health\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 50m\n         \
+      \   memory: 32Mi\n          limits:\n            cpu: 250m\n            memory: 128Mi\n        ports:\n\
+      \        - name: http\n          containerPort: 80\n        startupProbe:\n          httpGet:\n\
+      \            path: /\n            port: 80\n          periodSeconds: 2\n          failureThreshold:\
+      \ 30\n        readinessProbe:\n          httpGet:\n            path: /\n            port: 80\n \
+      \         periodSeconds: 2\n        livenessProbe:\n          httpGet:\n            path: /\n  \
+      \          port: 80\n          periodSeconds: 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n\
+      \  name: lab12-health\nspec:\n  selector:\n    app: lab12-health\n  ports:\n  - name: http\n   \
+      \ port: 80\n    targetPort: http\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab12-client\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\n\
+      kubectl -n cka-d09-workshop rollout status deployment/lab12-health --timeout=180s\nkubectl -n cka-d09-workshop\
+      \ wait --for=condition=Ready pod/lab12-client --timeout=180s\nkubectl -n cka-d09-workshop get deployment,pod,service\
+      \ > answers/day09-lab12.txt\n"
+    automated: true

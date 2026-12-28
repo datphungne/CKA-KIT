@@ -1,6 +1,11 @@
 # CKA-KIT · Real Kubernetes Practice Console
 
-**14-day bootcamp + 6 topic labs · 100 hands-on CKA exercises · one local web console · a real Kubernetes cluster.**
+**14-day bootcamp + 6 topic labs · 253 hands-on CKA exercises · one local web console · a real Kubernetes cluster.**
+
+**Curriculum coverage:** [Every published CKA competency is mapped to exercises](CURRICULUM.md).
+Complete the kind lessons **and** the [seven VM administration labs](admin/vm/README.md)
+for infrastructure, kubeadm init/join, HA, upgrades and node recovery. The VM labs
+appear as Day 05 exercises 13–19 and are explicitly MANUAL in the web grader.
 
 Everything runs on your own machine. The console at `http://127.0.0.1:8765` drives **actual Kubernetes resources** in a disposable three-node [kind](https://kind.sigs.k8s.io/) cluster (Kubernetes v1.37, Calico CNI). The terminal is a real interactive Bash shell running `kubectl`, `helm` and `vim` — no simulated output, no cloud account, no hosting.
 
@@ -25,13 +30,21 @@ Open **http://127.0.0.1:8765**, pick a day and press **Create cluster & start** 
 
 ## Daily workflow
 
-1. **Choose Day 01–14** (bootcamp) or a **Topic Lab 15–20** in the sidebar. Each day has five exercises in its own namespace `cka-dXX`.
-2. **Start Lab** seeds that namespace with the day's broken workloads. Starting a day again resets only that namespace.
-3. **Solve in the terminal.** The shell opens with the day's namespace as default, `k=kubectl`, tab completion, `vim`, `helm` and `$do` (`--dry-run=client -o yaml`). Save evidence files under `/workspace/answers` (persisted in a Docker volume).
+The practice screen shows one question on the left and a full-height terminal on the right. Use the numbered buttons or **Next / ←** to move between questions without reconnecting the terminal. **Mark for review** flags a question; review flags and results exist only in the current page session. Nothing is restored after a reload. Open **Lab library** to switch days, drag the divider to resize the panels, or use **⛶** to expand the terminal. **Check lab** grades all tasks for the selected day and shows PASS / FAIL / MANUAL on the question buttons. Use **End lab** to discard that day's resources, evidence and session results. Reset and diagnostics are in the **•••** menu.
+
+1. **Choose Day 01–14** (bootcamp) or a **Topic Lab 15–20** in the sidebar. All 240 original exercises are retained. Days 03/20 now have 14 exercises, Days 04/08 have 13, Day 05 has 19, and other days have 12. Exercises 1–5 use `cka-dXX`; kind workshops from exercise 6 onward use `cka-dXX-workshop`. The VM lessons (05.13–05.19) run separately over SSH; the Resources and Events tabs follow the selected exercise.
+2. **Start Lab** seeds both namespaces with that day's workloads and fault scenarios. Starting a day again discards its existing resources and evidence files.
+3. **Solve in the terminal.** The shell opens with the day's namespace as default, `k=kubectl`, tab completion, `vim`, `helm` and `$do` (`--dry-run=client -o yaml`). Save evidence files under `/workspace/answers` (shared with the terminal only for the active lab; **End lab** deletes that day's files).
 4. **Resources / Events** tabs show live API data for the namespace. If the API is unreachable they say *Disconnected* instead of showing an empty list.
 5. **Stuck?** Every exercise has two levels of help under its description. **💡 Hint** shows links into the documentation you may open during the real exam (kubernetes.io/docs, helm.sh/docs, gateway-api.sigs.k8s.io — check the current Candidate Handbook) plus a one-line nudge. **🔑 Solution** shows a complete, commented reference answer with a Copy button. Solutions tagged **verified** are executed against the grader by the test suite.
-6. **Verify all tasks** runs `days/dayXX/verify.sh` against live cluster state and marks each task PASS / FAIL / MANUAL. Results are kept in your browser only.
-7. **Clean up this day** deletes the namespace, uncordons the workers and removes the Day 02 scheduling taint/label.
+6. **Verify all tasks** runs `days/dayXX/verify.sh` against live cluster state and marks each task PASS / FAIL / MANUAL. Results are held in page memory only; no completion history is saved.
+7. **End lab** deletes both namespaces and the day's answer files, uncordons the workers and removes the Day 02 scheduling taint/label.
+
+The entire learner `/workspace` belongs to the current day. Files such as `test.yaml`, hidden files, custom folders, edited course templates and everything under `answers/` are kept while that lab is open (including terminal reconnects), then removed together on End/reset/day switch. No filename prefix is required. Each day gets its own file area; the grader reads that day's `answers/` directory.
+
+The initial directory listing contains only `answers/` for evidence and starter files required by that day. Day 06 includes its Helm chart and Kustomize base/overlay; Day 20 includes the mini-web and training-operator charts plus the Kustomize base. Other days need no starter files. The full workbook and curriculum-generation code are not copied into learner workspaces.
+
+**Only one day runs at a time.** Selecting another day automatically ends previous running days before showing the new day. Press **Start Lab** to seed the selected day. Starting a day from the console or CLI also checks the actual cluster and ends any other active days, including leftovers from a previous browser session. A cleanup failure stops the transition so the new day's workloads cannot accumulate on top of the old ones.
 
 ### Stop, resume, remove
 
@@ -40,7 +53,7 @@ Open **http://127.0.0.1:8765**, pick a day and press **Create cluster & start** 
 | Stop the console, keep the cluster for tomorrow | `Ctrl+C` or `docker compose down` |
 | Resume | `docker compose up` — the console reconnects to the existing cluster |
 | Delete the practice cluster | `docker compose exec console bash cluster/delete-kind.sh --confirm-delete` |
-| Also delete saved answers and lab credentials | `docker compose down -v` |
+| Remove shared workspace volumes and lab credentials | `docker compose down -v` |
 
 ## How it is isolated
 
@@ -70,8 +83,10 @@ Browser ── 127.0.0.1:8765 ──► console container (FastAPI)
 | Lab setup / reset / cleanup | The `setup.sh` / `cleanup.sh` scripts in each `days/dayXX/` |
 | Grading | `bin/grade.py` against live cluster state |
 | NetworkPolicy | Enforced by Calico, not simulated |
-| kubeadm join/upgrade, etcd restore, kubelet repair | **Need separate disposable VMs** — see `admin/VM-TRACK.md`. Shown as MANUAL by the grader. |
-| Ingress, Gateway API, metrics-server | Not installed by default — see `cluster/addons.md` |
+| kubeadm init/join/upgrade and HA | **Separate disposable VMs** — see `admin/vm/README.md`. VM tasks are MANUAL in the web grader; a read-only VM verifier is provided. |
+| etcd restore, kubelet/API server repair | Real kind recovery drills; complete VM node/runtime recovery too for Linux administration practice. |
+| Ingress, Gateway API, LoadBalancer | Day 03 installs pinned Traefik, Gateway CRDs and MetalLB, then grades actual traffic — see `cluster/addons.md`. |
+| metrics-server | Installed when starting Days 16/19. |
 | Official CKA score | Not available. Mock-exam scores are self-assessment only. |
 
 ## Daily content
@@ -95,13 +110,19 @@ Browser ── 127.0.0.1:8765 ──► console container (FastAPI)
 | 17 | Pod design & security | init container · native sidecar + logs · securityContext hardening · Pod Security Admission · StatefulSet + headless Service |
 | 18 | Advanced networking | default deny + DNS egress · egress/ingress pair · namespaceSelector · ExternalName · selector-less Service with a manual EndpointSlice |
 | 19 | Troubleshooting II | `logs --previous` · CreateContainerConfigError · missing PVC · bad nodeSelector · `kubectl top` |
-| 20 | Extensibility | CRD with schema · custom resources + validation · Helm upgrade/rollback · your own Kustomize overlay · identify CRI/CNI/provisioner |
+| 20 | Extensibility | CRD with schema · custom resources + validation · Helm upgrade/rollback · Kustomize · real operator install, reconciliation and self-healing · CRI/CNI/provisioner |
 
 Day 15.2 restores etcd for the **whole** lab: anything changed elsewhere between your backup and the restore is rolled back. Days 16 and 19 install metrics-server (v0.9.1) on first use.
 
-All 100 instructions are in `WORKBOOK.md` and in the **Exercises** tab. Each `days/dayXX/` folder contains `TASKS.md`, `setup.sh`, `verify.sh`, `cleanup.sh` and `HINTS.yaml` (docs links, hint and reference solution per exercise). 91 of the 100 solutions are machine-verified against the grader. The other 9 are the MANUAL tasks (VM-only work, optional Ingress/Gateway controllers, etcd snapshots and host-level fault drills); their solutions were run by hand on the kind lab where possible.
+All 253 instructions are in `WORKBOOK.md` and in the **Exercises** tab. Each `days/dayXX/` folder contains `TASKS.md`, `setup.sh`, `verify.sh`, `cleanup.sh`, `HINTS.yaml` and `workshop.json` (docs links, hint and reference solution per exercise). 238 solutions participate in the live-cluster solution test suite. The remaining 15 are explicitly MANUAL: the seven VM workshops plus original node-administration/evidence drills. VM tasks have complete reference runbooks and `admin/vm/verify.sh`; they are not certified by the kind grader.
 
-Node-level work (Day 05 and the admin parts of the mock exams) happens from the lab terminal the way you would `ssh` in the exam: `kubectl debug node/cka-14d-control-plane -it --profile=sysadmin --image=busybox:1.36`, then `chroot /host`. The fault drills in days 08/11/12 (`admin/host-fault.sh`) need Docker and run from your own machine: `docker compose exec console bash admin/host-fault.sh ...`.
+The additional coverage is appended after the original exercises: **03.13–03.14** add LoadBalancer traffic and Gateway repair; **04.13** creates a StorageClass and checks topology-aware provisioning; **05.13–05.19** form the VM administration track; **08.13** repairs an isolated CoreDNS component through Kustomize; **20.13–20.14** install and exercise a real educational operator with namespaced RBAC and owned workloads. Original exercise **03.5** also now requires functioning Ingress/Gateway routing.
+
+Exercises 6–12 remain the original multi-step application and operations workshops. Further competency lessons are appended from exercise 13 on the relevant days. They cover releases, traffic routing, init containers, logging sidecars, batch/CronJobs, storage, StatefulSets, RBAC, security contexts, NetworkPolicies, operators and seeded failures. Kind workshops have live resource checks plus functional or evidence checks; Day 05 exercises 13–19 require the separate VM track and manual review. Days 10/12/14 keep the original 100-point score for exercises 1-5; exercises 6-12 are additional practice outside that score and two-hour mock timebox. Budget roughly 20 minutes per kind workshop and 45–90 minutes per VM lesson; split a day into sessions as needed.
+
+Workshop content can be regenerated with `python materials/workshops/build.py`. This updates tasks, hints, grader requirements and workbook. Author the additional competency labs in `materials/workshops/coverage_labs.py`; the original networking exercise 03.5 now requires functioning controllers and traffic.
+
+Original kind node exercises (Day 05 exercises 1–4 and the admin parts of the mock exams) use the lab terminal: `kubectl debug node/cka-14d-control-plane -it --profile=sysadmin --image=busybox:1.36`, then `chroot /host`. VM-only exercises, including 05.5 and 05.13–05.19, use SSH to separate VMs. The fault drills in days 08/11/12 (`admin/host-fault.sh`) need Docker and run from your own machine: `docker compose exec console bash admin/host-fault.sh ...`.
 
 ## Pinned versions
 

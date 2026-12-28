@@ -1,89 +1,246 @@
-# Progressive help for Day 01. Level 1 = exam-allowed docs + nudge, level 2 = reference solution.
-# Solutions assume the lab terminal: namespace cka-d01 is the default, cwd is /workspace.
 exercises:
-  "01.1":
+  '01.1':
     docs:
-      - title: kubectl quick reference
-        url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
-      - title: kubectl run
-        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/
-      - title: Pods
-        url: https://kubernetes.io/docs/concepts/workloads/pods/
-    hint: >-
-      `kubectl run` creates a Pod and can set image, label and port in one line, but it names the
+    - title: kubectl quick reference
+      url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
+    - title: kubectl run
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/
+    - title: Pods
+      url: https://kubernetes.io/docs/concepts/workloads/pods/
+    hint: '`kubectl run` creates a Pod and can set image, label and port in one line, but it names the
       container after the Pod. Generate YAML with `--dry-run=client -o yaml`, rename the container to
-      `web`, then apply.
+      `web`, then apply.'
     automated: true
-    solution: |
-      kubectl run web-pod --image=nginx:1.27 --labels=app=web --port=80 \
-        --dry-run=client -o yaml > /tmp/web-pod.yaml
-      # The generated container is called "web-pod"; the task wants "web".
-      # (metadata.name is indented 2 spaces, the container name 4 — only rename the container.)
-      sed -i 's/^    name: web-pod$/    name: web/' /tmp/web-pod.yaml
-      grep -n 'name:' /tmp/web-pod.yaml
-      kubectl apply -f /tmp/web-pod.yaml
-      kubectl wait --for=condition=Ready pod/web-pod --timeout=120s
-      kubectl get pod web-pod -o wide
-  "01.2":
+    solution: "kubectl run web-pod --image=nginx:1.27 --labels=app=web --port=80 \\\n  --dry-run=client\
+      \ -o yaml > /tmp/web-pod.yaml\n# The generated container is called \"web-pod\"; the task wants \"\
+      web\".\n# (metadata.name is indented 2 spaces, the container name 4 — only rename the container.)\n\
+      sed -i 's/^    name: web-pod$/    name: web/' /tmp/web-pod.yaml\ngrep -n 'name:' /tmp/web-pod.yaml\n\
+      kubectl apply -f /tmp/web-pod.yaml\nkubectl wait --for=condition=Ready pod/web-pod --timeout=120s\n\
+      kubectl get pod web-pod -o wide\n"
+  '01.2':
     docs:
-      - title: Deployments
-        url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
-      - title: kubectl scale
-        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/
-    hint: >-
-      `kubectl create deployment` accepts `--replicas`. Use `kubectl scale` twice and
-      `kubectl rollout status` to wait until the Deployment settles.
+    - title: Deployments
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    - title: kubectl scale
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/
+    hint: '`kubectl create deployment` accepts `--replicas`. Use `kubectl scale` twice and `kubectl rollout
+      status` to wait until the Deployment settles.'
     automated: true
-    solution: |
-      kubectl create deployment frontend --image=nginx:1.27 --replicas=3
+    solution: 'kubectl create deployment frontend --image=nginx:1.27 --replicas=3
+
       kubectl rollout status deployment/frontend --timeout=120s
+
       kubectl scale deployment frontend --replicas=5
+
       kubectl rollout status deployment/frontend --timeout=120s
+
       kubectl scale deployment frontend --replicas=3
+
       kubectl rollout status deployment/frontend --timeout=120s
+
       kubectl get deployment frontend
-  "01.3":
+
+      '
+  '01.3':
     docs:
-      - title: kubectl usage conventions (dry-run)
-        url: https://kubernetes.io/docs/reference/kubectl/conventions/
-      - title: kubectl run
-        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/
-    hint: >-
-      `--dry-run=client -o yaml` prints the object instead of creating it. Redirect that output to
-      `answers/day01-cache.yaml`, then `kubectl apply -f` the file.
+    - title: kubectl usage conventions (dry-run)
+      url: https://kubernetes.io/docs/reference/kubectl/conventions/
+    - title: kubectl run
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/
+    hint: '`--dry-run=client -o yaml` prints the object instead of creating it. Redirect that output to
+      `answers/day01-cache.yaml`, then `kubectl apply -f` the file.'
     automated: true
-    solution: |
-      kubectl run cache-pod --image=redis:7 --dry-run=client -o yaml > answers/day01-cache.yaml
+    solution: 'kubectl run cache-pod --image=redis:7 --dry-run=client -o yaml > answers/day01-cache.yaml
+
       kubectl apply -f answers/day01-cache.yaml
+
       kubectl wait --for=condition=Ready pod/cache-pod --timeout=180s
-  "01.4":
+
+      '
+  '01.4':
     docs:
-      - title: Labels and selectors
-        url: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
-      - title: kubectl quick reference
-        url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
-    hint: >-
-      Filter with `-l tier=frontend` and print bare names with `-o name` (strip the `pod/` prefix)
+    - title: Labels and selectors
+      url: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
+    - title: kubectl quick reference
+      url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
+    hint: Filter with `-l tier=frontend` and print bare names with `-o name` (strip the `pod/` prefix)
       or `-o custom-columns=NAME:.metadata.name --no-headers`. Pipe through `sort`.
     automated: true
-    solution: |
-      kubectl get pods -l tier=frontend -o custom-columns=NAME:.metadata.name --no-headers \
-        | sort > answers/day01-frontend.txt
-      cat answers/day01-frontend.txt
-  "01.5":
+    solution: "kubectl get pods -l tier=frontend -o custom-columns=NAME:.metadata.name --no-headers \\\
+      \n  | sort > answers/day01-frontend.txt\ncat answers/day01-frontend.txt\n"
+  '01.5':
     docs:
-      - title: JSONPath support
-        url: https://kubernetes.io/docs/reference/kubectl/jsonpath/
-      - title: kubectl quick reference
-        url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
-    hint: >-
-      A `range` JSONPath prints one item per line: `{range .items[*]}{.metadata.name}{"\n"}{end}`.
-      Do this exercise last so the file includes the Pods you created, and wait for scaled-down Pods
-      to finish terminating.
+    - title: JSONPath support
+      url: https://kubernetes.io/docs/reference/kubectl/jsonpath/
+    - title: kubectl quick reference
+      url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
+    hint: 'A `range` JSONPath prints one item per line: `{range .items[*]}{.metadata.name}{"\n"}{end}`.
+      Do this exercise last so the file includes the Pods you created, and wait for scaled-down Pods to
+      finish terminating.'
     automated: true
-    solution: |
-      # Pods removed by "scale --replicas=3" may still be terminating; let them go first.
-      while kubectl get pods --no-headers | grep -q Terminating; do sleep 2; done
-      kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' \
-        | sort > answers/day01-pods.txt
-      cat answers/day01-pods.txt
+    solution: "# Pods removed by \"scale --replicas=3\" may still be terminating; let them go first.\n\
+      while kubectl get pods --no-headers | grep -q Terminating; do sleep 2; done\nkubectl get pods -o\
+      \ jsonpath='{range .items[*]}{.metadata.name}{\"\\n\"}{end}' \\\n  | sort > answers/day01-pods.txt\n\
+      cat answers/day01-pods.txt\n"
+  '01.6':
+    docs:
+    - title: Release a configured application — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+    hint: Build the ConfigMap and Secret first, then use valueFrom key references in the Pod template.
+      Match the Service selector to the Deployment and wait for readiness before testing from a client.
+    solution: "set -e\n\nkubectl -n cka-d01-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab06-settings\ndata:\n  MODE: production\n  REGION: local\n---\napiVersion:\
+      \ v1\nkind: Secret\nmetadata:\n  name: lab06-credentials\ntype: Opaque\nstringData:\n  TOKEN: practice-token\n\
+      ---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab06-api\nspec:\n  replicas: 2\n\
+      \  selector:\n    matchLabels:\n      app: lab06-api\n  template:\n    metadata:\n      labels:\n\
+      \        app: lab06-api\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n\
+      \      - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n       \
+      \     cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n           \
+      \ memory: 128Mi\n        env:\n        - name: MODE\n          valueFrom:\n            configMapKeyRef:\n\
+      \              name: lab06-settings\n              key: MODE\n        - name: REGION\n         \
+      \ valueFrom:\n            configMapKeyRef:\n              name: lab06-settings\n              key:\
+      \ REGION\n        - name: TOKEN\n          valueFrom:\n            secretKeyRef:\n             \
+      \ name: lab06-credentials\n              key: TOKEN\n        readinessProbe:\n          httpGet:\n\
+      \            path: /\n            port: 80\n          initialDelaySeconds: 1\n          periodSeconds:\
+      \ 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab06-api\nspec:\n  selector:\n    app:\
+      \ lab06-api\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: lab06-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d01-workshop rollout status deployment/lab06-api\
+      \ --timeout=180s\nkubectl -n cka-d01-workshop wait --for=condition=Ready pod/lab06-client --timeout=180s\n\
+      kubectl -n cka-d01-workshop exec deploy/lab06-api -- printenv MODE REGION > answers/day01-lab06.txt\n\
+      kubectl -n cka-d01-workshop get deploy lab06-api >> answers/day01-lab06.txt\n"
+    automated: true
+  '01.7':
+    docs:
+    - title: Build content before serving traffic — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+    hint: 'Use two volumes: the ConfigMap is the input and emptyDir is the hand-off. The init container
+      and nginx must share the same emptyDir; the client should see the copied page rather than the default
+      nginx page.'
+    solution: "set -e\n\nkubectl -n cka-d01-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab07-source\ndata:\n  index.html: workshop-ready\n---\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: lab07-site\n  labels:\n    app: lab07-site\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: web\n    image: nginx:1.27\n    resources:\n      requests:\n    \
+      \    cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n \
+      \   volumeMounts:\n    - name: content\n      mountPath: /usr/share/nginx/html\n  initContainers:\n\
+      \  - name: prepare\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - cp /source/index.html /content/index.html\n    volumeMounts:\n    - name:\
+      \ source\n      mountPath: /source\n    - name: content\n      mountPath: /content\n  volumes:\n\
+      \  - name: source\n    configMap:\n      name: lab07-source\n  - name: content\n    emptyDir: {}\n\
+      ---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab07-site\nspec:\n  selector:\n    app:\
+      \ lab07-site\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: lab07-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d01-workshop wait --for=condition=Ready\
+      \ pod/lab07-site --timeout=180s\nkubectl -n cka-d01-workshop wait --for=condition=Ready pod/lab07-client\
+      \ --timeout=180s\nkubectl -n cka-d01-workshop get configmap,pod,service > answers/day01-lab07.txt\n"
+    automated: true
+  '01.8':
+    docs:
+    - title: Run a reproducible batch calculation — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/job/
+    hint: Read COUNT from the mounted file inside the container rather than hard-coding the answer. A
+      Job is complete only after its process exits successfully; use logs job/NAME for the report.
+    solution: "set -e\n\nkubectl -n cka-d01-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab08-input\ndata:\n  COUNT: '7'\n---\napiVersion: batch/v1\nkind: Job\nmetadata:\n\
+      \  name: lab08-report\nspec:\n  backoffLimit: 2\n  completions: 1\n  template:\n    spec:\n    \
+      \  restartPolicy: Never\n      containers:\n      - name: calculate\n        image: busybox:1.36\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        command:\n        - sh\n\
+      \        - -c\n        - n=$(cat /input/COUNT); total=0; i=1; while [ \"$i\" -le \"$n\" ]; do total=$((total+i));\n\
+      \          i=$((i+1)); done; echo total=$total\n        volumeMounts:\n        - name: input\n \
+      \         mountPath: /input\n      volumes:\n      - name: input\n        configMap:\n         \
+      \ name: lab08-input\nMANIFEST\nkubectl -n cka-d01-workshop wait --for=condition=Complete job/lab08-report\
+      \ --timeout=180s\nkubectl -n cka-d01-workshop logs job/lab08-report > answers/day01-lab08.txt\n"
+    automated: true
+  '01.9':
+    docs:
+    - title: Schedule and test a maintenance job — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+    hint: A suspended CronJob still supplies a template for kubectl create job --from=cronjob/NAME. Set
+      the environment reference in jobTemplate.spec.template.spec, not at the CronJob top level.
+    solution: "set -e\n\nkubectl -n cka-d01-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab09-config\ndata:\n  MESSAGE: maintenance-ok\n---\napiVersion: batch/v1\nkind:\
+      \ CronJob\nmetadata:\n  name: lab09-maintenance\nspec:\n  schedule: '*/15 * * * *'\n  concurrencyPolicy:\
+      \ Forbid\n  suspend: true\n  successfulJobsHistoryLimit: 2\n  failedJobsHistoryLimit: 1\n  jobTemplate:\n\
+      \    spec:\n      template:\n        spec:\n          restartPolicy: Never\n          containers:\n\
+      \          - name: run\n            image: busybox:1.36\n            resources:\n              requests:\n\
+      \                cpu: 25m\n                memory: 16Mi\n              limits:\n               \
+      \ cpu: 200m\n                memory: 128Mi\n            command:\n            - sh\n           \
+      \ - -c\n            - echo \"$MESSAGE\"\n            env:\n            - name: MESSAGE\n       \
+      \       valueFrom:\n                configMapKeyRef:\n                  name: lab09-config\n   \
+      \               key: MESSAGE\nMANIFEST\nkubectl -n cka-d01-workshop create job lab09-once --from=cronjob/lab09-maintenance\n\
+      kubectl -n cka-d01-workshop wait --for=condition=Complete job/lab09-once --timeout=180s\nkubectl\
+      \ -n cka-d01-workshop logs job/lab09-once > answers/day01-lab09.txt\n"
+    automated: true
+  '01.10':
+    docs:
+    - title: Collect application logs through a sidecar — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/
+    hint: Both containers need a mount of the same named emptyDir. Make the collector create the file
+      before tail -F to avoid a startup race, and use kubectl logs POD -c collector.
+    solution: "set -e\n\nkubectl -n cka-d01-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: Pod\n\
+      metadata:\n  name: lab10-logs\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name:\
+      \ writer\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory:\
+      \ 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n\
+      \    - while true; do echo order-accepted >> /logs/app.log; sleep 2; done\n    volumeMounts:\n \
+      \   - name: logs\n      mountPath: /logs\n  - name: collector\n    image: busybox:1.36\n    resources:\n\
+      \      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n   \
+      \     memory: 128Mi\n    command:\n    - sh\n    - -c\n    - touch /logs/app.log; tail -F /logs/app.log\n\
+      \    volumeMounts:\n    - name: logs\n      mountPath: /logs\n  volumes:\n  - name: logs\n    emptyDir:\
+      \ {}\nMANIFEST\nkubectl -n cka-d01-workshop wait --for=condition=Ready pod/lab10-logs --timeout=180s\n\
+      for i in $(seq 1 30); do kubectl -n cka-d01-workshop logs lab10-logs -c collector --tail=20 > answers/day01-lab10.txt;\
+      \ grep -q order-accepted answers/day01-lab10.txt && break; sleep 2; done\n"
+    automated: true
+  '01.11':
+    docs:
+    - title: Assemble a read-only projected configuration — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/
+    hint: A projected volume accepts configMap, secret and downwardAPI sources together. Use each source
+      items mapping to rename its output file and set readOnly on the container mount.
+    solution: "set -e\n\nkubectl -n cka-d01-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab11-config\ndata:\n  APP_ENV: stage\n---\napiVersion: v1\nkind: Secret\nmetadata:\n\
+      \  name: lab11-secret\ntype: Opaque\nstringData:\n  API_KEY: practice-key\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: lab11-agent\n  labels:\n    app: lab11-agent\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    volumeMounts:\n    - name: settings\n      mountPath: /settings\n      readOnly: true\n   \
+      \ command:\n    - sh\n    - -c\n    - sleep 86400\n  volumes:\n  - name: settings\n    projected:\n\
+      \      sources:\n      - configMap:\n          name: lab11-config\n          items:\n          -\
+      \ key: APP_ENV\n            path: environment\n      - secret:\n          name: lab11-secret\n \
+      \         items:\n          - key: API_KEY\n            path: api-key\n      - downwardAPI:\n  \
+      \        items:\n          - path: pod-name\n            fieldRef:\n              fieldPath: metadata.name\n\
+      MANIFEST\nkubectl -n cka-d01-workshop wait --for=condition=Ready pod/lab11-agent --timeout=180s\n\
+      kubectl -n cka-d01-workshop exec lab11-agent -- cat /settings/environment /settings/pod-name > answers/day01-lab11.txt\n"
+    automated: true
+  '01.12':
+    docs:
+    - title: Give an application least-privilege access — Kubernetes documentation
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    hint: Bind a Role to a ServiceAccount subject in the same namespace. Test effective permissions with
+      kubectl auth can-i --as=system:serviceaccount:NAMESPACE:NAME; a denied can-i exits 1, which is expected.
+    solution: "set -e\n\nkubectl -n cka-d01-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ServiceAccount\n\
+      metadata:\n  name: lab12-reader\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n\
+      \  name: lab12-read\nrules:\n- apiGroups:\n  - ''\n  resources:\n  - pods\n  - configmaps\n  verbs:\n\
+      \  - get\n  - list\n  - watch\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\n\
+      metadata:\n  name: lab12-binding\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n\
+      \  name: lab12-read\nsubjects:\n- kind: ServiceAccount\n  name: lab12-reader\n  namespace: cka-d01-workshop\n\
+      ---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab12-inspector\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n  serviceAccountName: lab12-reader\n  automountServiceAccountToken:\
+      \ false\nMANIFEST\nkubectl -n cka-d01-workshop wait --for=condition=Ready pod/lab12-inspector --timeout=180s\n\
+      : > answers/day01-lab12.txt\nprintf \"list pods: \" >> answers/day01-lab12.txt; kubectl -n cka-d01-workshop\
+      \ auth can-i list pods --as=system:serviceaccount:cka-d01-workshop:lab12-reader >> answers/day01-lab12.txt\
+      \ || true\nprintf \"get configmaps: \" >> answers/day01-lab12.txt; kubectl -n cka-d01-workshop auth\
+      \ can-i get configmaps --as=system:serviceaccount:cka-d01-workshop:lab12-reader >> answers/day01-lab12.txt\
+      \ || true\nprintf \"delete pods: \" >> answers/day01-lab12.txt; kubectl -n cka-d01-workshop auth\
+      \ can-i delete pods --as=system:serviceaccount:cka-d01-workshop:lab12-reader >> answers/day01-lab12.txt\
+      \ || true\nprintf \"get secrets: \" >> answers/day01-lab12.txt; kubectl -n cka-d01-workshop auth\
+      \ can-i get secrets --as=system:serviceaccount:cka-d01-workshop:lab12-reader >> answers/day01-lab12.txt\
+      \ || true\n"
+    automated: true

@@ -1,195 +1,260 @@
-# Progressive help for Day 17. Solutions assume namespace cka-d17 is the default.
 exercises:
-  "17.1":
+  '17.1':
     docs:
-      - title: Init Containers
-        url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
-      - title: Configure Pod initialization
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-initialization/
-    hint: >-
-      Init containers run to completion before app containers start, so they can prepare files in a
-      shared `emptyDir`. Mount the same volume at a work dir in the init container and at
-      `/usr/share/nginx/html` in nginx. Use `printf` (no trailing newline) for an exact match.
+    - title: Init Containers
+      url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+    - title: Configure Pod initialization
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-initialization/
+    hint: Init containers run to completion before app containers start, so they can prepare files in
+      a shared `emptyDir`. Mount the same volume at a work dir in the init container and at `/usr/share/nginx/html`
+      in nginx. Use `printf` (no trailing newline) for an exact match.
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: init-web
-      spec:
-        initContainers:
-        - name: prepare
-          image: busybox:1.36
-          command: ["sh", "-c", "printf 'ready from init' > /work/index.html"]
-          volumeMounts:
-          - {name: content, mountPath: /work}
-        containers:
-        - name: nginx
-          image: nginx:1.27
-          volumeMounts:
-          - {name: content, mountPath: /usr/share/nginx/html}
-        volumes:
-        - name: content
-          emptyDir: {}
-      EOF
-      kubectl wait --for=condition=Ready pod/init-web --timeout=120s
-      kubectl exec init-web -- cat /usr/share/nginx/html/index.html; echo
-  "17.2":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: init-web\nspec:\n\
+      \  initContainers:\n  - name: prepare\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"\
+      printf 'ready from init' > /work/index.html\"]\n    volumeMounts:\n    - {name: content, mountPath:\
+      \ /work}\n  containers:\n  - name: nginx\n    image: nginx:1.27\n    volumeMounts:\n    - {name:\
+      \ content, mountPath: /usr/share/nginx/html}\n  volumes:\n  - name: content\n    emptyDir: {}\n\
+      EOF\nkubectl wait --for=condition=Ready pod/init-web --timeout=120s\nkubectl exec init-web -- cat\
+      \ /usr/share/nginx/html/index.html; echo\n"
+  '17.2':
     docs:
-      - title: Sidecar Containers
-        url: https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/
-      - title: Logging Architecture
-        url: https://kubernetes.io/docs/concepts/cluster-administration/logging/
-    hint: >-
-      A native sidecar is declared under `initContainers` with `restartPolicy: Always`: it starts
-      before the app and keeps running. `tail -F` the shared file so its stdout becomes the
-      container log; read it with `kubectl logs log-pair -c log-tail`.
+    - title: Sidecar Containers
+      url: https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/
+    - title: Logging Architecture
+      url: https://kubernetes.io/docs/concepts/cluster-administration/logging/
+    hint: 'A native sidecar is declared under `initContainers` with `restartPolicy: Always`: it starts
+      before the app and keeps running. `tail -F` the shared file so its stdout becomes the container
+      log; read it with `kubectl logs log-pair -c log-tail`.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: log-pair
-      spec:
-        initContainers:
-        - name: log-tail
-          image: busybox:1.36
-          restartPolicy: Always          # native sidecar
-          command: ["sh", "-c", "tail -n+1 -F /var/log/app/app.log"]
-          volumeMounts:
-          - {name: logs, mountPath: /var/log/app}
-        containers:
-        - name: app
-          image: busybox:1.36
-          command: ["sh", "-c", "i=0; while true; do i=$((i+1)); echo \"tick $i\" >> /var/log/app/app.log; sleep 2; done"]
-          volumeMounts:
-          - {name: logs, mountPath: /var/log/app}
-        volumes:
-        - name: logs
-          emptyDir: {}
-      EOF
-      kubectl wait --for=condition=Ready pod/log-pair --timeout=120s
-      sleep 6
-      kubectl logs log-pair -c log-tail --tail=3
-  "17.3":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: log-pair\nspec:\n\
+      \  initContainers:\n  - name: log-tail\n    image: busybox:1.36\n    restartPolicy: Always     \
+      \     # native sidecar\n    command: [\"sh\", \"-c\", \"tail -n+1 -F /var/log/app/app.log\"]\n \
+      \   volumeMounts:\n    - {name: logs, mountPath: /var/log/app}\n  containers:\n  - name: app\n \
+      \   image: busybox:1.36\n    command: [\"sh\", \"-c\", \"i=0; while true; do i=$((i+1)); echo \\\
+      \"tick $i\\\" >> /var/log/app/app.log; sleep 2; done\"]\n    volumeMounts:\n    - {name: logs, mountPath:\
+      \ /var/log/app}\n  volumes:\n  - name: logs\n    emptyDir: {}\nEOF\nkubectl wait --for=condition=Ready\
+      \ pod/log-pair --timeout=120s\nsleep 6\nkubectl logs log-pair -c log-tail --tail=3\n"
+  '17.3':
     docs:
-      - title: Configure a Security Context for a Pod or Container
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
-    hint: >-
-      User, group and fsGroup belong to the **Pod** `securityContext`; `allowPrivilegeEscalation`,
-      `readOnlyRootFilesystem` and `capabilities.drop: ["ALL"]` are **container** fields.
-      `runAsNonRoot` works at either level.
+    - title: Configure a Security Context for a Pod or Container
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+    hint: 'User, group and fsGroup belong to the **Pod** `securityContext`; `allowPrivilegeEscalation`,
+      `readOnlyRootFilesystem` and `capabilities.drop: ["ALL"]` are **container** fields. `runAsNonRoot`
+      works at either level.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: secure-pod
-      spec:
-        securityContext:
-          runAsUser: 1000
-          runAsGroup: 3000
-          fsGroup: 2000
-          runAsNonRoot: true
-        containers:
-        - name: main
-          image: busybox:1.36
-          command: ["sh", "-c", "sleep 86400"]
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
-      EOF
-      kubectl wait --for=condition=Ready pod/secure-pod --timeout=120s
-      kubectl exec secure-pod -- id
-      kubectl exec secure-pod -- touch /test 2>&1 || echo "root filesystem is read-only"
-  "17.4":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: secure-pod\n\
+      spec:\n  securityContext:\n    runAsUser: 1000\n    runAsGroup: 3000\n    fsGroup: 2000\n    runAsNonRoot:\
+      \ true\n  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"\
+      sleep 86400\"]\n    securityContext:\n      allowPrivilegeEscalation: false\n      readOnlyRootFilesystem:\
+      \ true\n      capabilities:\n        drop: [\"ALL\"]\nEOF\nkubectl wait --for=condition=Ready pod/secure-pod\
+      \ --timeout=120s\nkubectl exec secure-pod -- id\nkubectl exec secure-pod -- touch /test 2>&1 ||\
+      \ echo \"root filesystem is read-only\"\n"
+  '17.4':
     docs:
-      - title: Enforce Pod Security Standards with namespace labels
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/
-      - title: Pod Security Admission
-        url: https://kubernetes.io/docs/concepts/security/pod-security-admission/
-      - title: Pod Security Standards
-        url: https://kubernetes.io/docs/concepts/security/pod-security-standards/
-    hint: >-
-      Labels are `pod-security.kubernetes.io/<mode>=<level>` with modes enforce/audit/warn and levels
-      privileged/baseline/restricted. A `privileged: true` container breaks `baseline`, so the API
-      server rejects it with "violates PodSecurity".
+    - title: Enforce Pod Security Standards with namespace labels
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/
+    - title: Pod Security Admission
+      url: https://kubernetes.io/docs/concepts/security/pod-security-admission/
+    - title: Pod Security Standards
+      url: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+    hint: 'Labels are `pod-security.kubernetes.io/<mode>=<level>` with modes enforce/audit/warn and levels
+      privileged/baseline/restricted. A `privileged: true` container breaks `baseline`, so the API server
+      rejects it with "violates PodSecurity".'
     automated: true
-    solution: |
-      kubectl label namespace cka-d17 \
-        pod-security.kubernetes.io/enforce=baseline \
-        pod-security.kubernetes.io/warn=restricted --overwrite
-      kubectl apply -f - 2>&1 <<'EOF' | tee answers/day17-psa.txt || true
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: priv-test
-      spec:
-        containers:
-        - name: main
-          image: busybox:1.36
-          command: ["sh", "-c", "sleep 86400"]
-          securityContext:
-            privileged: true
-      EOF
-      kubectl get pod priv-test 2>&1 || true
-  "17.5":
+    solution: "kubectl label namespace cka-d17 \\\n  pod-security.kubernetes.io/enforce=baseline \\\n\
+      \  pod-security.kubernetes.io/warn=restricted --overwrite\nkubectl apply -f - 2>&1 <<'EOF' | tee\
+      \ answers/day17-psa.txt || true\napiVersion: v1\nkind: Pod\nmetadata:\n  name: priv-test\nspec:\n\
+      \  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"sleep 86400\"\
+      ]\n    securityContext:\n      privileged: true\nEOF\nkubectl get pod priv-test 2>&1 || true\n"
+  '17.5':
     docs:
-      - title: StatefulSets
-        url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
-      - title: Headless Services
-        url: https://kubernetes.io/docs/concepts/services-networking/service/#headless-services
-      - title: DNS for Services and Pods
-        url: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
-    hint: >-
-      A headless Service has `clusterIP: None`; the StatefulSet's `serviceName` must name it so each
-      Pod gets `<pod>.<service>.<ns>.svc.cluster.local`. `volumeClaimTemplates` creates one PVC per
-      replica named `<template>-<pod>`.
+    - title: StatefulSets
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+    - title: Headless Services
+      url: https://kubernetes.io/docs/concepts/services-networking/service/#headless-services
+    - title: DNS for Services and Pods
+      url: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
+    hint: 'A headless Service has `clusterIP: None`; the StatefulSet''s `serviceName` must name it so
+      each Pod gets `<pod>.<service>.<ns>.svc.cluster.local`. `volumeClaimTemplates` creates one PVC per
+      replica named `<template>-<pod>`.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: v1
-      kind: Service
-      metadata:
-        name: db-headless
-      spec:
-        clusterIP: None
-        selector: {app: db}
-        ports:
-        - port: 80
-      ---
-      apiVersion: apps/v1
-      kind: StatefulSet
-      metadata:
-        name: db
-      spec:
-        serviceName: db-headless
-        replicas: 2
-        selector:
-          matchLabels: {app: db}
-        template:
-          metadata:
-            labels: {app: db}
-          spec:
-            containers:
-            - name: nginx
-              image: nginx:1.27
-              volumeMounts:
-              - {name: data, mountPath: /usr/share/nginx/html}
-        volumeClaimTemplates:
-        - metadata:
-            name: data
-          spec:
-            storageClassName: standard
-            accessModes: [ReadWriteOnce]
-            resources:
-              requests: {storage: 100Mi}
-      EOF
-      kubectl rollout status statefulset/db --timeout=300s
-      kubectl get pvc
-      kubectl exec dns-client -- nslookup db-0.db-headless.cka-d17.svc.cluster.local | tee answers/day17-dns.txt
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: Service\nmetadata:\n  name: db-headless\n\
+      spec:\n  clusterIP: None\n  selector: {app: db}\n  ports:\n  - port: 80\n---\napiVersion: apps/v1\n\
+      kind: StatefulSet\nmetadata:\n  name: db\nspec:\n  serviceName: db-headless\n  replicas: 2\n  selector:\n\
+      \    matchLabels: {app: db}\n  template:\n    metadata:\n      labels: {app: db}\n    spec:\n  \
+      \    containers:\n      - name: nginx\n        image: nginx:1.27\n        volumeMounts:\n      \
+      \  - {name: data, mountPath: /usr/share/nginx/html}\n  volumeClaimTemplates:\n  - metadata:\n  \
+      \    name: data\n    spec:\n      storageClassName: standard\n      accessModes: [ReadWriteOnce]\n\
+      \      resources:\n        requests: {storage: 100Mi}\nEOF\nkubectl rollout status statefulset/db\
+      \ --timeout=300s\nkubectl get pvc\nkubectl exec dns-client -- nslookup db-0.db-headless.cka-d17.svc.cluster.local\
+      \ | tee answers/day17-dns.txt\n"
+  '17.6':
+    docs:
+    - title: Build content before serving traffic — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+    hint: 'Use two volumes: the ConfigMap is the input and emptyDir is the hand-off. The init container
+      and nginx must share the same emptyDir; the client should see the copied page rather than the default
+      nginx page.'
+    solution: "set -e\n\nkubectl -n cka-d17-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab06-source\ndata:\n  index.html: workshop-ready\n---\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: lab06-site\n  labels:\n    app: lab06-site\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: web\n    image: nginx:1.27\n    resources:\n      requests:\n    \
+      \    cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n \
+      \   volumeMounts:\n    - name: content\n      mountPath: /usr/share/nginx/html\n  initContainers:\n\
+      \  - name: prepare\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - cp /source/index.html /content/index.html\n    volumeMounts:\n    - name:\
+      \ source\n      mountPath: /source\n    - name: content\n      mountPath: /content\n  volumes:\n\
+      \  - name: source\n    configMap:\n      name: lab06-source\n  - name: content\n    emptyDir: {}\n\
+      ---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab06-site\nspec:\n  selector:\n    app:\
+      \ lab06-site\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: lab06-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d17-workshop wait --for=condition=Ready\
+      \ pod/lab06-site --timeout=180s\nkubectl -n cka-d17-workshop wait --for=condition=Ready pod/lab06-client\
+      \ --timeout=180s\nkubectl -n cka-d17-workshop get configmap,pod,service > answers/day17-lab06.txt\n"
+    automated: true
+  '17.7':
+    docs:
+    - title: Collect application logs through a sidecar — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/
+    hint: Both containers need a mount of the same named emptyDir. Make the collector create the file
+      before tail -F to avoid a startup race, and use kubectl logs POD -c collector.
+    solution: "set -e\n\nkubectl -n cka-d17-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: Pod\n\
+      metadata:\n  name: lab07-logs\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name:\
+      \ writer\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory:\
+      \ 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n\
+      \    - while true; do echo order-accepted >> /logs/app.log; sleep 2; done\n    volumeMounts:\n \
+      \   - name: logs\n      mountPath: /logs\n  - name: collector\n    image: busybox:1.36\n    resources:\n\
+      \      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n   \
+      \     memory: 128Mi\n    command:\n    - sh\n    - -c\n    - touch /logs/app.log; tail -F /logs/app.log\n\
+      \    volumeMounts:\n    - name: logs\n      mountPath: /logs\n  volumes:\n  - name: logs\n    emptyDir:\
+      \ {}\nMANIFEST\nkubectl -n cka-d17-workshop wait --for=condition=Ready pod/lab07-logs --timeout=180s\n\
+      for i in $(seq 1 30); do kubectl -n cka-d17-workshop logs lab07-logs -c collector --tail=20 > answers/day17-lab07.txt;\
+      \ grep -q order-accepted answers/day17-lab07.txt && break; sleep 2; done\n"
+    automated: true
+  '17.8':
+    docs:
+    - title: Run a restricted application with writable scratch space — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+    hint: The root filesystem can stay read-only if writable work moves to an emptyDir. fsGroup grants
+      access to the volume for the non-root process; use id -u inside the running container to verify
+      identity.
+    solution: "set -e\n\nkubectl -n cka-d17-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ServiceAccount\n\
+      metadata:\n  name: lab08-app\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab08-secure\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: app\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - echo secure-ready >\
+      \ /scratch/status; sleep 86400\n    securityContext:\n      allowPrivilegeEscalation: false\n  \
+      \    readOnlyRootFilesystem: true\n      capabilities:\n        drop:\n        - ALL\n      seccompProfile:\n\
+      \        type: RuntimeDefault\n    volumeMounts:\n    - name: scratch\n      mountPath: /scratch\n\
+      \  serviceAccountName: lab08-app\n  automountServiceAccountToken: false\n  securityContext:\n  \
+      \  runAsUser: 1000\n    runAsGroup: 3000\n    fsGroup: 2000\n    runAsNonRoot: true\n  volumes:\n\
+      \  - name: scratch\n    emptyDir: {}\nMANIFEST\nkubectl -n cka-d17-workshop wait --for=condition=Ready\
+      \ pod/lab08-secure --timeout=180s\nkubectl -n cka-d17-workshop get pod,serviceaccount > answers/day17-lab08.txt\n"
+    automated: true
+  '17.9':
+    docs:
+    - title: Assemble a read-only projected configuration — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/
+    hint: A projected volume accepts configMap, secret and downwardAPI sources together. Use each source
+      items mapping to rename its output file and set readOnly on the container mount.
+    solution: "set -e\n\nkubectl -n cka-d17-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab09-config\ndata:\n  APP_ENV: stage\n---\napiVersion: v1\nkind: Secret\nmetadata:\n\
+      \  name: lab09-secret\ntype: Opaque\nstringData:\n  API_KEY: practice-key\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: lab09-agent\n  labels:\n    app: lab09-agent\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    volumeMounts:\n    - name: settings\n      mountPath: /settings\n      readOnly: true\n   \
+      \ command:\n    - sh\n    - -c\n    - sleep 86400\n  volumes:\n  - name: settings\n    projected:\n\
+      \      sources:\n      - configMap:\n          name: lab09-config\n          items:\n          -\
+      \ key: APP_ENV\n            path: environment\n      - secret:\n          name: lab09-secret\n \
+      \         items:\n          - key: API_KEY\n            path: api-key\n      - downwardAPI:\n  \
+      \        items:\n          - path: pod-name\n            fieldRef:\n              fieldPath: metadata.name\n\
+      MANIFEST\nkubectl -n cka-d17-workshop wait --for=condition=Ready pod/lab09-agent --timeout=180s\n\
+      kubectl -n cka-d17-workshop exec lab09-agent -- cat /settings/environment /settings/pod-name > answers/day17-lab09.txt\n"
+    automated: true
+  '17.10':
+    docs:
+    - title: Give a stateful workload stable identity — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+    hint: The headless Service and StatefulSet must agree on serviceName. Use hostname from an init container
+      to seed each claim, then test each ordinal DNS name rather than the shared Service name.
+    solution: "set -e\n\nkubectl -n cka-d17-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: Service\n\
+      metadata:\n  name: lab10-headless\nspec:\n  selector:\n    app: lab10-archive\n  ports:\n  - name:\
+      \ http\n    port: 80\n    targetPort: 80\n  clusterIP: None\n---\napiVersion: apps/v1\nkind: StatefulSet\n\
+      metadata:\n  name: lab10-archive\nspec:\n  replicas: 2\n  serviceName: lab10-headless\n  selector:\n\
+      \    matchLabels:\n      app: lab10-archive\n  template:\n    metadata:\n      labels:\n       \
+      \ app: lab10-archive\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n   \
+      \   - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n          \
+      \  cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n            memory:\
+      \ 128Mi\n        volumeMounts:\n        - name: data\n          mountPath: /usr/share/nginx/html\n\
+      \      initContainers:\n      - name: seed\n        image: busybox:1.36\n        resources:\n  \
+      \        requests:\n            cpu: 25m\n            memory: 16Mi\n          limits:\n        \
+      \    cpu: 200m\n            memory: 128Mi\n        command:\n        - sh\n        - -c\n      \
+      \  - hostname > /data/index.html\n        volumeMounts:\n        - name: data\n          mountPath:\
+      \ /data\n  volumeClaimTemplates:\n  - metadata:\n      name: data\n    spec:\n      accessModes:\n\
+      \      - ReadWriteOnce\n      resources:\n        requests:\n          storage: 100Mi\n---\napiVersion:\
+      \ v1\nkind: Pod\nmetadata:\n  name: lab10-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d17-workshop rollout status statefulset/lab10-archive\
+      \ --timeout=180s\nkubectl -n cka-d17-workshop wait --for=condition=Ready pod/lab10-client --timeout=180s\n\
+      : > answers/day17-lab10.txt\nkubectl -n cka-d17-workshop exec lab10-client -- wget -T 3 -qO- http://lab10-archive-0.lab10-headless\
+      \ >> answers/day17-lab10.txt\nkubectl -n cka-d17-workshop exec lab10-client -- wget -T 3 -qO- http://lab10-archive-1.lab10-headless\
+      \ >> answers/day17-lab10.txt\n"
+    automated: true
+  '17.11':
+    docs:
+    - title: Prepare and gracefully stop a web process — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/
+    hint: Hooks are defined on the container; terminationGracePeriodSeconds belongs to the Pod spec. Use
+      the file produced by postStart as the readiness endpoint and leave enough grace for preStop.
+    solution: "set -e\n\nkubectl -n cka-d17-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab11-lifecycle\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab11-lifecycle\n  template:\n    metadata:\n      labels:\n        app: lab11-lifecycle\n\
+      \    spec:\n      terminationGracePeriodSeconds: 15\n      containers:\n      - name: web\n    \
+      \    image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n        \
+      \    memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n       \
+      \ lifecycle:\n          postStart:\n            exec:\n              command:\n              - sh\n\
+      \              - -c\n              - printf hook-ready > /usr/share/nginx/html/health.txt\n    \
+      \      preStop:\n            exec:\n              command:\n              - sh\n              -\
+      \ -c\n              - sleep 3\n        readinessProbe:\n          httpGet:\n            path: /health.txt\n\
+      \            port: 80\n          periodSeconds: 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n\
+      \  name: lab11-lifecycle\nspec:\n  selector:\n    app: lab11-lifecycle\n  ports:\n  - name: http\n\
+      \    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab11-client\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\n\
+      kubectl -n cka-d17-workshop rollout status deployment/lab11-lifecycle --timeout=180s\nkubectl -n\
+      \ cka-d17-workshop wait --for=condition=Ready pod/lab11-client --timeout=180s\nkubectl -n cka-d17-workshop\
+      \ get deployment,pod,service > answers/day17-lab11.txt\n"
+    automated: true
+  '17.12':
+    docs:
+    - title: Give an application least-privilege access — Kubernetes documentation
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    hint: Bind a Role to a ServiceAccount subject in the same namespace. Test effective permissions with
+      kubectl auth can-i --as=system:serviceaccount:NAMESPACE:NAME; a denied can-i exits 1, which is expected.
+    solution: "set -e\n\nkubectl -n cka-d17-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ServiceAccount\n\
+      metadata:\n  name: lab12-reader\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n\
+      \  name: lab12-read\nrules:\n- apiGroups:\n  - ''\n  resources:\n  - pods\n  - configmaps\n  verbs:\n\
+      \  - get\n  - list\n  - watch\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\n\
+      metadata:\n  name: lab12-binding\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n\
+      \  name: lab12-read\nsubjects:\n- kind: ServiceAccount\n  name: lab12-reader\n  namespace: cka-d17-workshop\n\
+      ---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab12-inspector\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n  serviceAccountName: lab12-reader\n  automountServiceAccountToken:\
+      \ false\nMANIFEST\nkubectl -n cka-d17-workshop wait --for=condition=Ready pod/lab12-inspector --timeout=180s\n\
+      : > answers/day17-lab12.txt\nprintf \"list pods: \" >> answers/day17-lab12.txt; kubectl -n cka-d17-workshop\
+      \ auth can-i list pods --as=system:serviceaccount:cka-d17-workshop:lab12-reader >> answers/day17-lab12.txt\
+      \ || true\nprintf \"get configmaps: \" >> answers/day17-lab12.txt; kubectl -n cka-d17-workshop auth\
+      \ can-i get configmaps --as=system:serviceaccount:cka-d17-workshop:lab12-reader >> answers/day17-lab12.txt\
+      \ || true\nprintf \"delete pods: \" >> answers/day17-lab12.txt; kubectl -n cka-d17-workshop auth\
+      \ can-i delete pods --as=system:serviceaccount:cka-d17-workshop:lab12-reader >> answers/day17-lab12.txt\
+      \ || true\nprintf \"get secrets: \" >> answers/day17-lab12.txt; kubectl -n cka-d17-workshop auth\
+      \ can-i get secrets --as=system:serviceaccount:cka-d17-workshop:lab12-reader >> answers/day17-lab12.txt\
+      \ || true\n"
+    automated: true

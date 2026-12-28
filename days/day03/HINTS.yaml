@@ -1,129 +1,370 @@
-# Progressive help for Day 03. Solutions assume namespace cka-d03 is the default.
 exercises:
-  "03.1":
+  '03.1':
     docs:
-      - title: Service
-        url: https://kubernetes.io/docs/concepts/services-networking/service/
-      - title: kubectl expose
-        url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/
-    hint: >-
-      `kubectl expose deployment api` copies the Deployment's selector for you; set `--port` (the
-      Service port) and `--target-port` (the container port) separately.
+    - title: Service
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    - title: kubectl expose
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/
+    hint: '`kubectl expose deployment api` copies the Deployment''s selector for you; set `--port` (the
+      Service port) and `--target-port` (the container port) separately.'
     automated: true
-    solution: |
-      kubectl expose deployment api --name=api-svc --port=8080 --target-port=80
-      kubectl get endpointslice -l kubernetes.io/service-name=api-svc
-      # In-cluster check: expect HTTP 200
-      kubectl run curl-check --rm -i --restart=Never --image=busybox:1.36 -- \
-        wget -S -O /dev/null http://api-svc:8080 2>&1 | grep 'HTTP/'
-  "03.2":
+    solution: 'set -e
+
+      kubectl -n cka-d03 expose deployment api --name=api-svc --port=8080 --target-port=80 --dry-run=client
+      -o yaml | kubectl -n cka-d03 apply -f -
+
+      kubectl -n cka-d03 rollout status deploy/api --timeout=180s
+
+      kubectl -n cka-d03 wait --for=condition=Ready pod/dns-client --timeout=120s
+
+      kubectl -n cka-d03 get endpointslice -l kubernetes.io/service-name=api-svc
+
+      kubectl -n cka-d03 exec dns-client -- wget -T 5 -qO- http://api-svc:8080
+
+      '
+  '03.2':
     docs:
-      - title: Service type NodePort
-        url: https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport
-      - title: kubectl patch (update objects in place)
-        url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/
-    hint: >-
-      `kubectl expose --type=NodePort` cannot choose the node port. Expose first, then patch
-      `spec.ports[0].nodePort` to 30080 — or write the Service YAML with `nodePort: 30080`.
+    - title: Service type NodePort
+      url: https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport
+    - title: kubectl patch (update objects in place)
+      url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/
+    hint: '`kubectl expose --type=NodePort` cannot choose the node port. Expose first, then patch `spec.ports[0].nodePort`
+      to 30080 — or write the Service YAML with `nodePort: 30080`.'
     automated: true
-    solution: |
-      kubectl expose deployment frontend --name=frontend-nodeport --type=NodePort --port=80 --target-port=80
-      kubectl patch service frontend-nodeport -p '{"spec":{"ports":[{"port":80,"nodePort":30080}]}}'
+    solution: 'kubectl expose deployment frontend --name=frontend-nodeport --type=NodePort --port=80 --target-port=80
+
+      kubectl patch service frontend-nodeport -p ''{"spec":{"ports":[{"port":80,"nodePort":30080}]}}''
+
       kubectl get service frontend-nodeport
+
       # From your own machine (not the lab terminal), kind maps the port to localhost:
+
       #   curl -I http://127.0.0.1:30080
-  "03.3":
+
+      '
+  '03.3':
     docs:
-      - title: DNS for Services and Pods
-        url: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
-      - title: Debugging DNS resolution
-        url: https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/
-    hint: >-
-      Service FQDNs look like `<service>.<namespace>.svc.cluster.local`. Run `nslookup` inside
-      `dns-client` with `kubectl exec` and redirect the output into the answers file.
+    - title: DNS for Services and Pods
+      url: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
+    - title: Debugging DNS resolution
+      url: https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/
+    hint: Service FQDNs look like `<service>.<namespace>.svc.cluster.local`. Run `nslookup` inside `dns-client`
+      with `kubectl exec` and redirect the output into the answers file.
     automated: true
-    solution: |
-      kubectl expose deployment database --port=80
+    solution: 'kubectl expose deployment database --port=80
+
       kubectl exec dns-client -- nslookup database.cka-d03.svc.cluster.local | tee answers/day03-dns.txt
-  "03.4":
+
+      '
+  '03.4':
     docs:
-      - title: Network Policies
-        url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
-      - title: Declare Network Policy
-        url: https://kubernetes.io/docs/tasks/administer-cluster/declare-network-policy/
-    hint: >-
-      `spec.podSelector` picks the protected Pods (`app=database`). With `policyTypes: [Ingress]`
-      everything not listed is denied; allow `from: podSelector role=frontend` on `TCP/80`.
+    - title: Network Policies
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    - title: Declare Network Policy
+      url: https://kubernetes.io/docs/tasks/administer-cluster/declare-network-policy/
+    hint: '`spec.podSelector` picks the protected Pods (`app=database`). With `policyTypes: [Ingress]`
+      everything not listed is denied; allow `from: podSelector role=frontend` on `TCP/80`.'
     automated: true
-    solution: |
-      kubectl apply -f - <<'EOF'
-      apiVersion: networking.k8s.io/v1
-      kind: NetworkPolicy
-      metadata:
-        name: database-ingress
-      spec:
-        podSelector:
-          matchLabels: {app: database}
-        policyTypes: [Ingress]
-        ingress:
-        - from:
-          - podSelector:
-              matchLabels: {role: frontend}
-          ports:
-          - {protocol: TCP, port: 80}
-      EOF
-      sleep 5   # give Calico a moment to program the rule
-      kubectl exec trusted -- wget -T 3 -q -O /dev/null http://database && echo "trusted: allowed"
-      kubectl exec outsider -- wget -T 3 -q -O /dev/null http://database && echo "outsider: allowed (WRONG)" || echo "outsider: blocked"
-  "03.5":
+    solution: "kubectl apply -f - <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n\
+      \  name: database-ingress\nspec:\n  podSelector:\n    matchLabels: {app: database}\n  policyTypes:\
+      \ [Ingress]\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels: {role: frontend}\n\
+      \    ports:\n    - {protocol: TCP, port: 80}\nEOF\nsleep 5   # give Calico a moment to program the\
+      \ rule\nkubectl exec trusted -- wget -T 3 -q -O /dev/null http://database && echo \"trusted: allowed\"\
+      \nkubectl exec outsider -- wget -T 3 -q -O /dev/null http://database && echo \"outsider: allowed\
+      \ (WRONG)\" || echo \"outsider: blocked\"\n"
+  '03.5':
     docs:
-      - title: Ingress
-        url: https://kubernetes.io/docs/concepts/services-networking/ingress/
-      - title: Gateway API (Kubernetes docs)
-        url: https://kubernetes.io/docs/concepts/services-networking/gateway/
-      - title: HTTPRoute
-        url: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/
-    hint: >-
-      Objects alone route nothing: install an Ingress controller and a Gateway API implementation
-      first (see cluster/addons.md). `ingressClassName` and the HTTPRoute `parentRefs` must point at
-      what you installed. Test with `curl -H 'Host: cka.local'` against the controller.
-    automated: false
-    solution: |
-      # Prerequisite: a controller is installed (cluster/addons.md). Check what you have:
-      kubectl get ingressclass
-      kubectl get gatewayclass 2>/dev/null || echo "Gateway API CRDs not installed"
-
-      kubectl apply -f - <<'EOF'
-      apiVersion: networking.k8s.io/v1
-      kind: Ingress
-      metadata:
-        name: api-ingress
-      spec:
-        ingressClassName: nginx          # use the name from "kubectl get ingressclass"
-        rules:
-        - host: cka.local
-          http:
-            paths:
-            - path: /
-              pathType: Prefix
-              backend:
-                service: {name: api-svc, port: {number: 8080}}
-      EOF
-
-      # Gateway API: attach the route to an existing Gateway (name/namespace from your install)
-      kubectl apply -f - <<'EOF'
-      apiVersion: gateway.networking.k8s.io/v1
-      kind: HTTPRoute
-      metadata:
-        name: api-route
-      spec:
-        parentRefs:
-        - name: my-gateway               # replace with your Gateway
-          namespace: default
-        hostnames: ["cka.local"]
-        rules:
-        - backendRefs:
-          - {name: api-svc, port: 8080}
-      EOF
-      # Functional test through the controller's address, e.g.
-      #   curl -H 'Host: cka.local' http://<controller-address>/
+    - title: Ingress
+      url: https://kubernetes.io/docs/concepts/services-networking/ingress/
+    - title: Gateway API (Kubernetes docs)
+      url: https://kubernetes.io/docs/concepts/services-networking/gateway/
+    - title: HTTPRoute
+      url: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/
+    hint: Setup installs the cka-traefik IngressClass and GatewayClass. Use listener port 8000 and backend
+      Service port 8080. Inspect route conditions, then test each hostname through the controller Service
+      with the correct Host header.
+    automated: true
+    solution: "#!/usr/bin/env bash\nset -euo pipefail\nNS=cka-d03\nkubectl -n \"$NS\" expose deployment\
+      \ api --name=api-svc --port=8080 --target-port=80 --dry-run=client -o yaml | kubectl -n \"$NS\"\
+      \ apply -f -\nkubectl -n \"$NS\" apply -f - <<'MANIFEST'\napiVersion: networking.k8s.io/v1\nkind:\
+      \ Ingress\nmetadata:\n  name: api-ingress\nspec:\n  ingressClassName: cka-traefik\n  rules:\n  -\
+      \ host: cka.local\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n\
+      \          service:\n            name: api-svc\n            port:\n              number: 8080\n\
+      ---\napiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\nmetadata:\n  name: api-gateway\nspec:\n\
+      \  gatewayClassName: cka-traefik\n  listeners:\n  - name: http\n    port: 8000\n    protocol: HTTP\n\
+      \    hostname: gateway.cka.local\n---\napiVersion: gateway.networking.k8s.io/v1\nkind: HTTPRoute\n\
+      metadata:\n  name: api-route\nspec:\n  parentRefs:\n  - name: api-gateway\n    sectionName: http\n\
+      \  hostnames: [gateway.cka.local]\n  rules:\n  - matches:\n    - path:\n        type: PathPrefix\n\
+      \        value: /\n    backendRefs:\n    - name: api-svc\n      port: 8080\nMANIFEST\nkubectl -n\
+      \ \"$NS\" wait --for=condition=Ready pod/dns-client --timeout=120s\nkubectl -n \"$NS\" wait --for=condition=Programmed\
+      \ gateway/api-gateway --timeout=120s\nfor HOST in cka.local gateway.cka.local; do\n  for attempt\
+      \ in $(seq 1 30); do\n    if kubectl -n \"$NS\" exec dns-client -- wget -T 3 -qO- --header=\"Host:\
+      \ $HOST\" http://cka-traefik.cka-network-system.svc.cluster.local > /tmp/cka-route-test.txt; then\
+      \ break; fi\n    sleep 2\n  done\n  grep -q 'Welcome to nginx' /tmp/cka-route-test.txt\ndone\nkubectl\
+      \ -n \"$NS\" get ingress,gateway,httproute -o yaml > answers/day03-routing.txt\n"
+  '03.6':
+    docs:
+    - title: Repair a two-layer Service routing failure — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    hint: A Service selector finds Pods, while targetPort finds a port inside each selected Pod. Diagnose
+      both independently. EndpointSlices show whether corrected selectors produce ready destinations.
+    solution: "set -e\n\nkubectl -n cka-d03-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab06-web\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab06-web\n  template:\n    metadata:\n      labels:\n        app: lab06-web\n    spec:\n\
+      \      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image: nginx:1.27\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n        ports:\n        - name:\
+      \ http\n          containerPort: 80\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab06-web\n\
+      spec:\n  selector:\n    app: lab06-web\n  ports:\n  - name: http\n    port: 8080\n    targetPort:\
+      \ http\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab06-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d03-workshop rollout\
+      \ status deployment/lab06-web --timeout=180s\nkubectl -n cka-d03-workshop wait --for=condition=Ready\
+      \ pod/lab06-client --timeout=180s\nkubectl -n cka-d03-workshop get deployment,pod,service > answers/day03-lab06.txt\n"
+    automated: true
+  '03.7':
+    docs:
+    - title: Cut traffic over to a green release — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    hint: Mount each index.html into nginx using subPath, and switch only the Service selector for cutover.
+      Verifying the green Pod directly does not prove that the live Service routes to it.
+    solution: "set -e\n\nkubectl -n cka-d03-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab07-blue-content\ndata:\n  index.html: release=blue\n---\napiVersion: apps/v1\n\
+      kind: Deployment\nmetadata:\n  name: lab07-blue\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n\
+      \      app: lab07-blue\n  template:\n    metadata:\n      labels:\n        app: lab07-blue\n   \
+      \ spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image:\
+      \ nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n            memory:\
+      \ 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n        volumeMounts:\n\
+      \        - name: page\n          mountPath: /usr/share/nginx/html/index.html\n          subPath:\
+      \ index.html\n      volumes:\n      - name: page\n        configMap:\n          name: lab07-blue-content\n\
+      ---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: lab07-green-content\ndata:\n  index.html:\
+      \ release=green\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab07-green\nspec:\n\
+      \  replicas: 1\n  selector:\n    matchLabels:\n      app: lab07-green\n  template:\n    metadata:\n\
+      \      labels:\n        app: lab07-green\n    spec:\n      terminationGracePeriodSeconds: 1\n  \
+      \    containers:\n      - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n\
+      \            cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n    \
+      \        memory: 128Mi\n        volumeMounts:\n        - name: page\n          mountPath: /usr/share/nginx/html/index.html\n\
+      \          subPath: index.html\n      volumes:\n      - name: page\n        configMap:\n       \
+      \   name: lab07-green-content\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab07-live\n\
+      spec:\n  selector:\n    app: lab07-green\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab07-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d03-workshop rollout\
+      \ status deployment/lab07-blue --timeout=180s\nkubectl -n cka-d03-workshop rollout status deployment/lab07-green\
+      \ --timeout=180s\nkubectl -n cka-d03-workshop wait --for=condition=Ready pod/lab07-client --timeout=180s\n\
+      kubectl -n cka-d03-workshop exec lab07-client -- wget -T 3 -qO- http://lab07-live > answers/day03-lab07.txt\n"
+    automated: true
+  '03.8':
+    docs:
+    - title: Restrict backend traffic to approved clients — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: Select the backend, not the entire namespace. An ingress policy on those Pods isolates them;
+      one podSelector peer then admits only the trusted client. Test both the allowed and denied path.
+    solution: "set -e\n\nkubectl -n cka-d03-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab08-backend\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: lab08-backend\n  template:\n    metadata:\n      labels:\n        app: lab08-backend\n\
+      \    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n     \
+      \   image: nginx:1.27\n        resources:\n          requests:\n            cpu: 25m\n         \
+      \   memory: 16Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n---\napiVersion:\
+      \ v1\nkind: Service\nmetadata:\n  name: lab08-backend\nspec:\n  selector:\n    app: lab08-backend\n\
+      \  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: lab08-trusted\n  labels:\n    access: lab08-approved\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\n---\napiVersion: v1\nkind: Pod\nmetadata:\n\
+      \  name: lab08-outsider\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n\
+      \    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n\
+      \      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n   \
+      \ - sleep 86400\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name:\
+      \ lab08-backend-ingress\nspec:\n  podSelector:\n    matchLabels:\n      app: lab08-backend\n  policyTypes:\n\
+      \  - Ingress\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          access:\
+      \ lab08-approved\n    ports:\n    - protocol: TCP\n      port: 80\nMANIFEST\nkubectl -n cka-d03-workshop\
+      \ rollout status deployment/lab08-backend --timeout=180s\nkubectl -n cka-d03-workshop wait --for=condition=Ready\
+      \ pod/lab08-trusted --timeout=180s\nkubectl -n cka-d03-workshop wait --for=condition=Ready pod/lab08-outsider\
+      \ --timeout=180s\nkubectl -n cka-d03-workshop exec lab08-trusted -- wget -T 3 -qO- http://lab08-backend\
+      \ >/dev/null\necho \"trusted: allowed\" > answers/day03-lab08.txt\nif kubectl -n cka-d03-workshop\
+      \ exec lab08-outsider -- wget -T 3 -qO- http://lab08-backend >/dev/null 2>&1; then echo \"unexpected\
+      \ outsider access\" >&2; exit 1; else echo \"outsider: blocked\" >> answers/day03-lab08.txt; fi\n"
+    automated: true
+  '03.9':
+    docs:
+    - title: Allow DNS and one application egress destination — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: 'Egress rules are additive: one rule can allow DNS and another the API. Keep namespaceSelector
+      and podSelector in the same DNS peer so both restrictions apply to the destination.'
+    solution: "set -e\n\nkubectl -n cka-d03-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lab09-api\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n\
+      \      app: lab09-api\n  template:\n    metadata:\n      labels:\n        app: lab09-api\n    spec:\n\
+      \      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image: nginx:1.27\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n---\napiVersion: v1\nkind: Service\n\
+      metadata:\n  name: lab09-api\nspec:\n  selector:\n    app: lab09-api\n  ports:\n  - name: http\n\
+      \    port: 80\n    targetPort: 80\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name:\
+      \ lab09-decoy\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: lab09-decoy\n  template:\n\
+      \    metadata:\n      labels:\n        app: lab09-decoy\n    spec:\n      terminationGracePeriodSeconds:\
+      \ 1\n      containers:\n      - name: web\n        image: nginx:1.27\n        resources:\n     \
+      \     requests:\n            cpu: 25m\n            memory: 16Mi\n          limits:\n           \
+      \ cpu: 200m\n            memory: 128Mi\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab09-decoy\n\
+      spec:\n  selector:\n    app: lab09-decoy\n  ports:\n  - name: http\n    port: 80\n    targetPort:\
+      \ 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: lab09-client\n  labels:\n    role: lab09-restricted\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image: busybox:1.36\n\
+      \    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n      \
+      \  cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - sleep 86400\n---\n\
+      apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: lab09-egress\nspec:\n\
+      \  podSelector:\n    matchLabels:\n      role: lab09-restricted\n  policyTypes:\n  - Egress\n  egress:\n\
+      \  - to:\n    - namespaceSelector:\n        matchLabels:\n          kubernetes.io/metadata.name:\
+      \ kube-system\n      podSelector:\n        matchLabels:\n          k8s-app: kube-dns\n    ports:\n\
+      \    - protocol: UDP\n      port: 53\n    - protocol: TCP\n      port: 53\n  - to:\n    - podSelector:\n\
+      \        matchLabels:\n          app: lab09-api\n    ports:\n    - protocol: TCP\n      port: 80\n\
+      MANIFEST\nkubectl -n cka-d03-workshop rollout status deployment/lab09-api --timeout=180s\nkubectl\
+      \ -n cka-d03-workshop rollout status deployment/lab09-decoy --timeout=180s\nkubectl -n cka-d03-workshop\
+      \ wait --for=condition=Ready pod/lab09-client --timeout=180s\nkubectl -n cka-d03-workshop exec lab09-client\
+      \ -- wget -T 3 -qO- http://lab09-api >/dev/null\necho \"api: allowed\" > answers/day03-lab09.txt\n\
+      if kubectl -n cka-d03-workshop exec lab09-client -- wget -T 3 -qO- http://lab09-decoy >/dev/null\
+      \ 2>&1; then exit 1; else echo \"decoy: blocked\" >> answers/day03-lab09.txt; fi\n"
+    automated: true
+  '03.10':
+    docs:
+    - title: Give a stateful workload stable identity — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+    hint: The headless Service and StatefulSet must agree on serviceName. Use hostname from an init container
+      to seed each claim, then test each ordinal DNS name rather than the shared Service name.
+    solution: "set -e\n\nkubectl -n cka-d03-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: Service\n\
+      metadata:\n  name: lab10-headless\nspec:\n  selector:\n    app: lab10-archive\n  ports:\n  - name:\
+      \ http\n    port: 80\n    targetPort: 80\n  clusterIP: None\n---\napiVersion: apps/v1\nkind: StatefulSet\n\
+      metadata:\n  name: lab10-archive\nspec:\n  replicas: 2\n  serviceName: lab10-headless\n  selector:\n\
+      \    matchLabels:\n      app: lab10-archive\n  template:\n    metadata:\n      labels:\n       \
+      \ app: lab10-archive\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n   \
+      \   - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n          \
+      \  cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n            memory:\
+      \ 128Mi\n        volumeMounts:\n        - name: data\n          mountPath: /usr/share/nginx/html\n\
+      \      initContainers:\n      - name: seed\n        image: busybox:1.36\n        resources:\n  \
+      \        requests:\n            cpu: 25m\n            memory: 16Mi\n          limits:\n        \
+      \    cpu: 200m\n            memory: 128Mi\n        command:\n        - sh\n        - -c\n      \
+      \  - hostname > /data/index.html\n        volumeMounts:\n        - name: data\n          mountPath:\
+      \ /data\n  volumeClaimTemplates:\n  - metadata:\n      name: data\n    spec:\n      accessModes:\n\
+      \      - ReadWriteOnce\n      resources:\n        requests:\n          storage: 100Mi\n---\napiVersion:\
+      \ v1\nkind: Pod\nmetadata:\n  name: lab10-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d03-workshop rollout status statefulset/lab10-archive\
+      \ --timeout=180s\nkubectl -n cka-d03-workshop wait --for=condition=Ready pod/lab10-client --timeout=180s\n\
+      : > answers/day03-lab10.txt\nkubectl -n cka-d03-workshop exec lab10-client -- wget -T 3 -qO- http://lab10-archive-0.lab10-headless\
+      \ >> answers/day03-lab10.txt\nkubectl -n cka-d03-workshop exec lab10-client -- wget -T 3 -qO- http://lab10-archive-1.lab10-headless\
+      \ >> answers/day03-lab10.txt\n"
+    automated: true
+  '03.11':
+    docs:
+    - title: Build content before serving traffic — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+    hint: 'Use two volumes: the ConfigMap is the input and emptyDir is the hand-off. The init container
+      and nginx must share the same emptyDir; the client should see the copied page rather than the default
+      nginx page.'
+    solution: "set -e\n\nkubectl -n cka-d03-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab11-source\ndata:\n  index.html: workshop-ready\n---\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: lab11-site\n  labels:\n    app: lab11-site\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: web\n    image: nginx:1.27\n    resources:\n      requests:\n    \
+      \    cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n \
+      \   volumeMounts:\n    - name: content\n      mountPath: /usr/share/nginx/html\n  initContainers:\n\
+      \  - name: prepare\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - cp /source/index.html /content/index.html\n    volumeMounts:\n    - name:\
+      \ source\n      mountPath: /source\n    - name: content\n      mountPath: /content\n  volumes:\n\
+      \  - name: source\n    configMap:\n      name: lab11-source\n  - name: content\n    emptyDir: {}\n\
+      ---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab11-site\nspec:\n  selector:\n    app:\
+      \ lab11-site\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: lab11-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d03-workshop wait --for=condition=Ready\
+      \ pod/lab11-site --timeout=180s\nkubectl -n cka-d03-workshop wait --for=condition=Ready pod/lab11-client\
+      \ --timeout=180s\nkubectl -n cka-d03-workshop get configmap,pod,service > answers/day03-lab11.txt\n"
+    automated: true
+  '03.12':
+    docs:
+    - title: Release a configured application — Kubernetes documentation
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+    hint: Build the ConfigMap and Secret first, then use valueFrom key references in the Pod template.
+      Match the Service selector to the Deployment and wait for readiness before testing from a client.
+    solution: "set -e\n\nkubectl -n cka-d03-workshop apply -f - <<'MANIFEST'\napiVersion: v1\nkind: ConfigMap\n\
+      metadata:\n  name: lab12-settings\ndata:\n  MODE: production\n  REGION: local\n---\napiVersion:\
+      \ v1\nkind: Secret\nmetadata:\n  name: lab12-credentials\ntype: Opaque\nstringData:\n  TOKEN: practice-token\n\
+      ---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab12-api\nspec:\n  replicas: 2\n\
+      \  selector:\n    matchLabels:\n      app: lab12-api\n  template:\n    metadata:\n      labels:\n\
+      \        app: lab12-api\n    spec:\n      terminationGracePeriodSeconds: 1\n      containers:\n\
+      \      - name: web\n        image: nginx:1.27\n        resources:\n          requests:\n       \
+      \     cpu: 25m\n            memory: 16Mi\n          limits:\n            cpu: 200m\n           \
+      \ memory: 128Mi\n        env:\n        - name: MODE\n          valueFrom:\n            configMapKeyRef:\n\
+      \              name: lab12-settings\n              key: MODE\n        - name: REGION\n         \
+      \ valueFrom:\n            configMapKeyRef:\n              name: lab12-settings\n              key:\
+      \ REGION\n        - name: TOKEN\n          valueFrom:\n            secretKeyRef:\n             \
+      \ name: lab12-credentials\n              key: TOKEN\n        readinessProbe:\n          httpGet:\n\
+      \            path: /\n            port: 80\n          initialDelaySeconds: 1\n          periodSeconds:\
+      \ 2\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: lab12-api\nspec:\n  selector:\n    app:\
+      \ lab12-api\n  ports:\n  - name: http\n    port: 80\n    targetPort: 80\n---\napiVersion: v1\nkind:\
+      \ Pod\nmetadata:\n  name: lab12-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n\
+      \  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n\
+      \        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n    command:\n \
+      \   - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d03-workshop rollout status deployment/lab12-api\
+      \ --timeout=180s\nkubectl -n cka-d03-workshop wait --for=condition=Ready pod/lab12-client --timeout=180s\n\
+      kubectl -n cka-d03-workshop exec deploy/lab12-api -- printenv MODE REGION > answers/day03-lab12.txt\n\
+      kubectl -n cka-d03-workshop get deploy lab12-api >> answers/day03-lab12.txt\n"
+    automated: true
+  '03.13':
+    docs:
+    - title: Serve traffic through a real LoadBalancer — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    hint: An EXTERNAL-IP of Pending is not success. Inspect MetalLB events and pool allocation, then test
+      the assigned IP from inside kind networking.
+    solution: "set -e\n\nkubectl -n cka-d03-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: lb-web\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n \
+      \     app: lb-web\n  template:\n    metadata:\n      labels:\n        app: lb-web\n    spec:\n \
+      \     terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image: nginx:1.27\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n---\napiVersion: v1\nkind: Service\n\
+      metadata:\n  name: lb-web\nspec:\n  selector:\n    app: lb-web\n  ports:\n  - name: http\n    port:\
+      \ 80\n    targetPort: 80\n  type: LoadBalancer\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name:\
+      \ lb-client\nspec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: client\n    image:\
+      \ busybox:1.36\n    resources:\n      requests:\n        cpu: 25m\n        memory: 16Mi\n      limits:\n\
+      \        cpu: 200m\n        memory: 128Mi\n    command:\n    - sh\n    - -c\n    - sleep 86400\n\
+      MANIFEST\nkubectl -n cka-d03-workshop rollout status deployment/lb-web --timeout=180s\nkubectl -n\
+      \ cka-d03-workshop wait --for=condition=Ready pod/lb-client --timeout=180s\nfor i in $(seq 1 60);\
+      \ do IP=$(kubectl -n cka-d03-workshop get svc lb-web -o jsonpath=\"{.status.loadBalancer.ingress[0].ip}\"\
+      ); [ -n \"$IP\" ] && break; sleep 2; done\ntest -n \"$IP\"\nkubectl -n cka-d03-workshop exec lb-client\
+      \ -- wget -T 5 -qO- \"http://$IP\" > answers/day03-lab13.txt\nkubectl -n cka-d03-workshop get svc\
+      \ lb-web -o yaml >> answers/day03-lab13.txt\n"
+    automated: true
+  '03.14':
+    docs:
+    - title: Repair a rejected Gateway HTTPRoute — Kubernetes documentation
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    - title: HTTP routing
+      url: https://gateway-api.sigs.k8s.io/guides/http-routing/
+    hint: Gateway listener ports must match the controller entrypoint. BackendRef.port is the Service
+      port, not the target container port. A created route can still have unresolved references.
+    solution: "set -e\n\nkubectl -n cka-d03-workshop apply -f - <<'MANIFEST'\napiVersion: apps/v1\nkind:\
+      \ Deployment\nmetadata:\n  name: route-web\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n\
+      \      app: route-web\n  template:\n    metadata:\n      labels:\n        app: route-web\n    spec:\n\
+      \      terminationGracePeriodSeconds: 1\n      containers:\n      - name: web\n        image: nginx:1.27\n\
+      \        resources:\n          requests:\n            cpu: 25m\n            memory: 16Mi\n     \
+      \     limits:\n            cpu: 200m\n            memory: 128Mi\n---\napiVersion: v1\nkind: Service\n\
+      metadata:\n  name: route-web\nspec:\n  selector:\n    app: route-web\n  ports:\n  - name: http\n\
+      \    port: 80\n    targetPort: 80\n---\napiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\n\
+      metadata:\n  name: route-gateway\nspec:\n  gatewayClassName: cka-traefik\n  listeners:\n  - name:\
+      \ http\n    protocol: HTTP\n    port: 8000\n    hostname: repair.cka.local\n---\napiVersion: gateway.networking.k8s.io/v1\n\
+      kind: HTTPRoute\nmetadata:\n  name: broken-route\nspec:\n  parentRefs:\n  - name: route-gateway\n\
+      \    sectionName: http\n  hostnames:\n  - repair.cka.local\n  rules:\n  - matches:\n    - path:\n\
+      \        type: PathPrefix\n        value: /\n    backendRefs:\n    - name: route-web\n      port:\
+      \ 80\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: route-client\nspec:\n  terminationGracePeriodSeconds:\
+      \ 1\n  containers:\n  - name: client\n    image: busybox:1.36\n    resources:\n      requests:\n\
+      \        cpu: 25m\n        memory: 16Mi\n      limits:\n        cpu: 200m\n        memory: 128Mi\n\
+      \    command:\n    - sh\n    - -c\n    - sleep 86400\nMANIFEST\nkubectl -n cka-d03-workshop rollout\
+      \ status deployment/route-web --timeout=180s\nkubectl -n cka-d03-workshop wait --for=condition=Ready\
+      \ pod/route-client --timeout=180s\nkubectl -n cka-d03-workshop wait --for=condition=Programmed gateway/route-gateway\
+      \ --timeout=120s\nfor i in $(seq 1 30); do kubectl -n cka-d03-workshop exec route-client -- wget\
+      \ -T 3 -qO- --header=\"Host: repair.cka.local\" http://cka-traefik.cka-network-system.svc.cluster.local\
+      \ && break; sleep 2; done\nkubectl -n cka-d03-workshop get deployment,gateway,httproute,pod,service\
+      \ > answers/day03-lab14.txt\n"
+    automated: true
