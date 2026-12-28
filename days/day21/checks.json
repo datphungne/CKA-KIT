@@ -3,6 +3,51 @@
   "tasks": [
     {
       "id": "21.1",
+      "title": "Map the cluster",
+      "checks": [
+        {
+          "type": "file",
+          "name": "21-01-nodes.txt",
+          "contains": [
+            "cka-14d-control-plane",
+            "cka-14d-worker",
+            "cka-14d-worker2"
+          ]
+        },
+        {
+          "type": "file",
+          "name": "21-01-system.txt",
+          "contains": [
+            "etcd-cka-14d-control-plane",
+            "kube-apiserver-cka-14d-control-plane",
+            "kube-scheduler-cka-14d-control-plane",
+            "kube-controller-manager-cka-14d-control-plane"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21.2",
+      "title": "Investigate a Pod",
+      "checks": [
+        {
+          "type": "file",
+          "name": "21-02-image.txt",
+          "contains": [
+            "httpd:2.4"
+          ]
+        },
+        {
+          "type": "file",
+          "name": "21-02-node.txt",
+          "contains": [
+            "cka-14d-worker2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21.3",
       "title": "Run your first Pod",
       "checks": [
         {
@@ -33,6 +78,91 @@
           "type": "ready",
           "kind": "Pod",
           "name": "web"
+        }
+      ]
+    },
+    {
+      "id": "21.4",
+      "title": "Write a Pod in YAML",
+      "checks": [
+        {
+          "type": "file",
+          "name": "21-04-pod.yaml",
+          "contains": [
+            "kind: Pod"
+          ]
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "greeter",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36",
+                  "env": [
+                    {
+                      "name": "GREETING",
+                      "value": "hello"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "greeter"
+        },
+        {
+          "type": "exec",
+          "pod": "greeter",
+          "args": [
+            "printenv",
+            "GREETING"
+          ],
+          "equals": "hello"
+        }
+      ]
+    },
+    {
+      "id": "21.5",
+      "title": "Organise with labels",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "inv-a",
+          "path": [
+            "metadata",
+            "labels",
+            "audited"
+          ],
+          "equals": "yes"
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "inv-c",
+          "path": [
+            "metadata",
+            "labels",
+            "audited"
+          ],
+          "equals": "yes"
+        },
+        {
+          "type": "missing_field",
+          "kind": "Pod",
+          "name": "inv-b",
+          "path": [
+            "metadata",
+            "labels",
+            "audited"
+          ]
         }
       ]
     }

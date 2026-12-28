@@ -126,9 +126,9 @@
       "kind": "chapter",
       "chapter": 1,
       "title": "Kiến trúc, kubectl, YAML, Pod",
-      "exerciseCount": 1,
+      "exerciseCount": 5,
       "manualCount": 0
     }
   ],
-  "totalExercises": 254
+  "totalExercises": 258
 }

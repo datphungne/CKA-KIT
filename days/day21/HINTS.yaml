@@ -1,10 +1,59 @@
 exercises:
   '21.1':
     docs:
+    - title: Kubernetes components
+      url: https://kubernetes.io/docs/concepts/overview/components/
+    hint: Use `kubectl get` with `-o name`. Pods of another namespace need `-n`.
+    automated: true
+    solution: 'kubectl get nodes -o name > answers/21-01-nodes.txt
+
+      kubectl get pods -n kube-system -o name > answers/21-01-system.txt
+
+      '
+  '21.2':
+    docs:
+    - title: Debug running Pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+    hint: '`kubectl get pod -o wide` shows the node; `kubectl describe pod` shows the image.'
+    automated: true
+    solution: 'kubectl get pod mystery -o jsonpath=''{.spec.containers[0].image}'' > answers/21-02-image.txt
+
+      kubectl get pod mystery -o jsonpath=''{.spec.nodeName}'' > answers/21-02-node.txt
+
+      '
+  '21.3':
+    docs:
     - title: kubectl run
       url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/
+    - title: Pods
+      url: https://kubernetes.io/docs/concepts/workloads/pods/
     hint: '`kubectl run` accepts --image, --labels and --port.'
     automated: true
-    solution: |
-      kubectl run web --image=nginx:1.27 --labels=app=web --port=80
+    solution: 'kubectl run web --image=nginx:1.27 --labels=app=web --port=80
+
       kubectl wait --for=condition=Ready pod/web --timeout=120s
+
+      '
+  '21.4':
+    docs:
+    - title: Define environment variables
+      url: https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/
+    hint: Generate a skeleton with `kubectl run ... --dry-run=client -o yaml`, then `kubectl apply -f`.
+    automated: true
+    solution: 'kubectl run greeter --image=busybox:1.36 --env=GREETING=hello --dry-run=client -o yaml
+      --command -- sleep 3600 > answers/21-04-pod.yaml
+
+      kubectl apply -f answers/21-04-pod.yaml
+
+      kubectl wait --for=condition=Ready pod/greeter --timeout=120s
+
+      '
+  '21.5':
+    docs:
+    - title: Labels and selectors
+      url: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
+    hint: '`kubectl label` accepts a selector with `-l`.'
+    automated: true
+    solution: 'kubectl label pods -l env=prod audited=yes --overwrite
+
+      '

@@ -71,3 +71,9 @@ def test_graders_follow_chapter_order():
     assert [title for title, _ in graders] == [t['title'] for t in load_chapter(21)['tasks']]
     assert all(fn() for _, fn in graders)
     assert seen == [(t['id'], 'cka-d21') for t in load_chapter(21)['tasks']]
+
+
+def test_chapter_one_follows_the_planned_path():
+    titles = [t['title'] for t in load_chapter(21)['tasks']]
+    assert titles[:5] == ['Map the cluster', 'Investigate a Pod', 'Run your first Pod',
+                          'Write a Pod in YAML', 'Organise with labels']
