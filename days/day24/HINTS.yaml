@@ -1,0 +1,142 @@
+exercises:
+  '24.1':
+    docs:
+    - title: Resource management
+      url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+    hint: Set `resources.requests` and `resources.limits` on the container.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: sized\nspec:\n\
+      \  containers:\n  - name: main\n    image: nginx:1.27\n    resources:\n      requests: {cpu: 100m,\
+      \ memory: 64Mi}\n      limits: {cpu: 200m, memory: 128Mi}\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl wait --for=condition=Ready pod/sized --timeout=180s\n"
+  '24.2':
+    docs:
+    - title: Resource management
+      url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+    hint: Look at the last state and its reason. Resources of an existing Pod need export and `replace
+      --force`.
+    automated: true
+    solution: 'kubectl get pod hog -o yaml > /tmp/hog.yaml
+
+      sed -i ''s/16Mi/256Mi/g'' /tmp/hog.yaml
+
+      kubectl replace --force -f /tmp/hog.yaml
+
+      kubectl wait --for=condition=Ready pod/hog --timeout=180s
+
+      '
+  '24.3':
+    docs:
+    - title: Resource management
+      url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+    hint: The Events of a Pending Pod come from the scheduler.
+    automated: true
+    solution: 'kubectl set resources deployment big --requests=cpu=100m
+
+      kubectl rollout status deployment/big --timeout=180s
+
+      '
+  '24.4':
+    docs:
+    - title: Assign Pods to nodes
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+    hint: '`kubectl label node`, then `spec.nodeSelector`.'
+    automated: true
+    solution: "kubectl label node cka-14d-worker ch4-disk=ssd --overwrite\ncat > /tmp/answer.yaml <<'EOF'\n\
+      apiVersion: v1\nkind: Pod\nmetadata:\n  name: on-ssd\nspec:\n  nodeSelector:\n    ch4-disk: ssd\n\
+      \  containers:\n  - name: main\n    image: nginx:1.27\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl wait --for=condition=Ready pod/on-ssd --timeout=180s\n"
+  '24.5':
+    docs:
+    - title: Node affinity
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#node-affinity
+    hint: Copy the affinity block from the docs and change the key and value.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: affine\n\
+      spec:\n  affinity:\n    nodeAffinity:\n      requiredDuringSchedulingIgnoredDuringExecution:\n \
+      \       nodeSelectorTerms:\n        - matchExpressions:\n          - {key: ch4-disk, operator: In,\
+      \ values: [ssd]}\n  containers:\n  - name: main\n    image: nginx:1.27\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl wait --for=condition=Ready pod/affine --timeout=180s\n"
+  '24.6':
+    docs:
+    - title: Inter-pod affinity
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#inter-pod-affinity-and-anti-affinity
+    hint: 'Use required `podAntiAffinity` with `topologyKey: kubernetes.io/hostname`.'
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name:\
+      \ spread-web\nspec:\n  replicas: 2\n  selector:\n    matchLabels: {app: spread-web}\n  template:\n\
+      \    metadata:\n      labels: {app: spread-web}\n    spec:\n      affinity:\n        podAntiAffinity:\n\
+      \          requiredDuringSchedulingIgnoredDuringExecution:\n          - labelSelector:\n       \
+      \       matchLabels: {app: spread-web}\n            topologyKey: kubernetes.io/hostname\n      containers:\n\
+      \      - name: main\n        image: nginx:1.27\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl\
+      \ rollout status deployment/spread-web --timeout=180s\n"
+  '24.7':
+    docs:
+    - title: Taints and tolerations
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+    hint: A toleration only permits; add a nodeSelector to also steer the Pod there.
+    automated: true
+    solution: "kubectl taint node cka-14d-worker2 ch4-team=red:NoSchedule --overwrite\ncat > /tmp/answer.yaml\
+      \ <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: red-pod\nspec:\n  nodeSelector:\n    kubernetes.io/hostname:\
+      \ cka-14d-worker2\n  tolerations:\n  - {key: ch4-team, operator: Equal, value: red, effect: NoSchedule}\n\
+      \  containers:\n  - name: main\n    image: nginx:1.27\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl wait --for=condition=Ready pod/red-pod --timeout=180s\n"
+  '24.8':
+    docs:
+    - title: Resource quotas
+      url: https://kubernetes.io/docs/concepts/policy/resource-quotas/
+    - title: Limit ranges
+      url: https://kubernetes.io/docs/concepts/policy/limit-range/
+    hint: A LimitRange fills in `defaultRequest`; a quota on CPU requests requires every Pod to have one.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: ResourceQuota\nmetadata: {name: team-quota,\
+      \ namespace: cka-d24-quota}\nspec:\n  hard: {pods: \"4\", requests.cpu: \"1\"}\n---\napiVersion:\
+      \ v1\nkind: LimitRange\nmetadata: {name: team-defaults, namespace: cka-d24-quota}\nspec:\n  limits:\n\
+      \  - type: Container\n    defaultRequest: {cpu: 100m}\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      sleep 3\nkubectl -n cka-d24-quota run q-pod --image=nginx:1.27\nkubectl wait --for=condition=Ready\
+      \ pod/q-pod -n cka-d24-quota --timeout=180s\n"
+  '24.9':
+    docs:
+    - title: Priority and preemption
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
+    hint: '`kubectl create priorityclass`, then `spec.priorityClassName`.'
+    automated: true
+    solution: "kubectl create priorityclass ch4-critical --value=100000\ncat > /tmp/answer.yaml <<'EOF'\n\
+      apiVersion: v1\nkind: Pod\nmetadata:\n  name: vip\nspec:\n  priorityClassName: ch4-critical\n  containers:\n\
+      \  - name: main\n    image: nginx:1.27\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready\
+      \ pod/vip --timeout=180s\n"
+  '24.10':
+    docs:
+    - title: Disruption budget
+      url: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+    hint: '`kubectl create pdb` with --selector and --min-available.'
+    automated: true
+    solution: 'kubectl create pdb guarded-pdb --selector=app=guarded --min-available=2
+
+      kubectl rollout status deployment/guarded --timeout=180s
+
+      '
+  '24.11':
+    docs:
+    - title: Horizontal Pod Autoscaling
+      url: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/
+    hint: '`kubectl autoscale deployment`, or an `autoscaling/v2` manifest.'
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\n\
+      metadata:\n  name: scaled\nspec:\n  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name:\
+      \ scaled}\n  minReplicas: 2\n  maxReplicas: 5\n  metrics:\n  - type: Resource\n    resource:\n \
+      \     name: cpu\n      target: {type: Utilization, averageUtilization: 60}\nEOF\nkubectl apply -f\
+      \ /tmp/answer.yaml\nkubectl rollout status deployment/scaled --timeout=180s\n"
+  '24.12':
+    docs:
+    - title: Assign Pods to nodes
+      url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+    hint: Every step is covered by an earlier lesson of this chapter.
+    automated: true
+    solution: "kubectl label node cka-14d-worker ch4-disk=ssd --overwrite\ncat > /tmp/answer.yaml <<'EOF'\n\
+      apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: final-sched\nspec:\n  replicas: 2\n  selector:\n\
+      \    matchLabels: {app: final-sched}\n  template:\n    metadata:\n      labels: {app: final-sched}\n\
+      \    spec:\n      nodeSelector: {ch4-disk: ssd}\n      containers:\n      - name: main\n       \
+      \ image: nginx:1.27\n        resources:\n          requests: {cpu: 50m}\n          limits: {memory:\
+      \ 64Mi}\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl create pdb final-pdb --selector=app=final-sched\
+      \ --max-unavailable=1\nkubectl rollout status deployment/final-sched --timeout=180s\n"

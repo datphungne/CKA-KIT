@@ -1,0 +1,537 @@
+{
+  "namespace": "cka-d24",
+  "tasks": [
+    {
+      "id": "24.1",
+      "title": "Requests and limits",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "sized",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "resources": {
+                    "requests": {
+                      "cpu": "100m",
+                      "memory": "64Mi"
+                    },
+                    "limits": {
+                      "cpu": "200m",
+                      "memory": "128Mi"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "sized"
+        }
+      ]
+    },
+    {
+      "id": "24.2",
+      "title": "Out of memory",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "hog"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "hog",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36",
+                  "resources": {
+                    "limits": {
+                      "memory": "256Mi"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "24.3",
+      "title": "A Pod that cannot be scheduled",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "big"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "big",
+          "path": [
+            "spec",
+            "replicas"
+          ],
+          "equals": 2
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "big",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "resources": {
+                        "requests": {
+                          "cpu": "100m"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "24.4",
+      "title": "Label a node and select it",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Node",
+          "name": "cka-14d-worker",
+          "path": [
+            "metadata",
+            "labels",
+            "ch4-disk"
+          ],
+          "equals": "ssd"
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "on-ssd",
+          "path": [
+            "spec",
+            "nodeSelector",
+            "ch4-disk"
+          ],
+          "equals": "ssd"
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "on-ssd",
+          "path": [
+            "spec",
+            "nodeName"
+          ],
+          "equals": "cka-14d-worker"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "on-ssd"
+        }
+      ]
+    },
+    {
+      "id": "24.5",
+      "title": "Node affinity",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "affine"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "affine",
+          "expected": {
+            "spec": {
+              "affinity": {
+                "nodeAffinity": {
+                  "requiredDuringSchedulingIgnoredDuringExecution": {
+                    "nodeSelectorTerms": [
+                      {
+                        "matchExpressions": [
+                          {
+                            "key": "ch4-disk",
+                            "operator": "In",
+                            "values": [
+                              "ssd"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "24.6",
+      "title": "Keep replicas apart",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "spread-web"
+        },
+        {
+          "type": "spread",
+          "selector": "app=spread-web",
+          "count": 2
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "spread-web",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "affinity": {
+                    "podAntiAffinity": {
+                      "requiredDuringSchedulingIgnoredDuringExecution": [
+                        {
+                          "topologyKey": "kubernetes.io/hostname"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "24.7",
+      "title": "Taints and tolerations",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Node",
+          "name": "cka-14d-worker2",
+          "expected": {
+            "spec": {
+              "taints": [
+                {
+                  "key": "ch4-team",
+                  "value": "red",
+                  "effect": "NoSchedule"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "red-pod",
+          "expected": {
+            "spec": {
+              "tolerations": [
+                {
+                  "key": "ch4-team"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "red-pod",
+          "path": [
+            "spec",
+            "nodeName"
+          ],
+          "equals": "cka-14d-worker2"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "red-pod"
+        }
+      ]
+    },
+    {
+      "id": "24.8",
+      "title": "Quota and default limits",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "ResourceQuota",
+          "name": "team-quota",
+          "namespace": "cka-d24-quota",
+          "expected": {
+            "spec": {
+              "hard": {
+                "pods": "4",
+                "requests.cpu": "1"
+              }
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "LimitRange",
+          "name": "team-defaults",
+          "namespace": "cka-d24-quota",
+          "expected": {
+            "spec": {
+              "limits": [
+                {
+                  "type": "Container",
+                  "defaultRequest": {
+                    "cpu": "100m"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "q-pod",
+          "namespace": "cka-d24-quota",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "resources": {
+                    "requests": {
+                      "cpu": "100m"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "q-pod",
+          "namespace": "cka-d24-quota"
+        }
+      ]
+    },
+    {
+      "id": "24.9",
+      "title": "Priority classes",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "PriorityClass",
+          "name": "ch4-critical",
+          "path": [
+            "value"
+          ],
+          "equals": 100000
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "vip",
+          "path": [
+            "spec",
+            "priorityClassName"
+          ],
+          "equals": "ch4-critical"
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "vip",
+          "path": [
+            "spec",
+            "priority"
+          ],
+          "equals": 100000
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "vip"
+        }
+      ]
+    },
+    {
+      "id": "24.10",
+      "title": "Protect availability with a disruption budget",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "PodDisruptionBudget",
+          "name": "guarded-pdb",
+          "path": [
+            "spec",
+            "minAvailable"
+          ],
+          "equals": 2
+        },
+        {
+          "type": "field",
+          "kind": "PodDisruptionBudget",
+          "name": "guarded-pdb",
+          "path": [
+            "spec",
+            "selector",
+            "matchLabels",
+            "app"
+          ],
+          "equals": "guarded"
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "guarded"
+        }
+      ]
+    },
+    {
+      "id": "24.11",
+      "title": "Autoscale on CPU",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "HorizontalPodAutoscaler",
+          "name": "scaled",
+          "expected": {
+            "spec": {
+              "scaleTargetRef": {
+                "kind": "Deployment",
+                "name": "scaled"
+              },
+              "minReplicas": 2,
+              "maxReplicas": 5,
+              "metrics": [
+                {
+                  "resource": {
+                    "name": "cpu",
+                    "target": {
+                      "averageUtilization": 60
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "scaled"
+        }
+      ]
+    },
+    {
+      "id": "24.12",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "final-sched"
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "final-sched",
+          "path": [
+            "spec",
+            "replicas"
+          ],
+          "equals": 2
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "final-sched",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "nodeSelector": {
+                    "ch4-disk": "ssd"
+                  },
+                  "containers": [
+                    {
+                      "resources": {
+                        "requests": {
+                          "cpu": "50m"
+                        },
+                        "limits": {
+                          "memory": "64Mi"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "field",
+          "kind": "PodDisruptionBudget",
+          "name": "final-pdb",
+          "path": [
+            "spec",
+            "maxUnavailable"
+          ],
+          "equals": 1
+        },
+        {
+          "type": "field",
+          "kind": "PodDisruptionBudget",
+          "name": "final-pdb",
+          "path": [
+            "spec",
+            "selector",
+            "matchLabels",
+            "app"
+          ],
+          "equals": "final-sched"
+        },
+        {
+          "type": "field",
+          "kind": "Node",
+          "name": "cka-14d-worker",
+          "path": [
+            "metadata",
+            "labels",
+            "ch4-disk"
+          ],
+          "equals": "ssd"
+        }
+      ]
+    }
+  ]
+}

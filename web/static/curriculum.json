@@ -144,7 +144,15 @@
       "title": "Cấu hình và thiết kế Pod",
       "exerciseCount": 11,
       "manualCount": 0
+    },
+    {
+      "day": 24,
+      "kind": "chapter",
+      "chapter": 4,
+      "title": "Scheduling và tài nguyên",
+      "exerciseCount": 12,
+      "manualCount": 0
     }
   ],
-  "totalExercises": 285
+  "totalExercises": 297
 }

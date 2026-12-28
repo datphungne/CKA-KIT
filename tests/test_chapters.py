@@ -190,3 +190,14 @@ def test_min_check_needs_at_least_the_value():
     for restarts, passes in ((0, False), (1, True), (4, True), (None, False)):
         body = json.dumps({'status': {} if restarts is None else {'restarts': restarts}})
         assert (not check_task(task, 'n', lambda *a: (True, body))) is passes, restarts
+
+
+def test_check_may_look_in_a_companion_namespace():
+    seen = []
+    def run(*args):
+        seen.append(args[2])
+        return False, ''
+    check_task({'checks': [{'type': 'field', 'kind': 'Pod', 'name': 'p', 'path': ['a'], 'equals': 1, 'namespace': 'cka-d24-quota'}]}, 'cka-d24', run)
+    assert seen == ['cka-d24-quota']
+    with pytest.raises(ValueError):
+        check_task({'checks': [{'type': 'ready', 'kind': 'Pod', 'name': 'p', 'namespace': 'kube-system'}]}, 'cka-d24', run)

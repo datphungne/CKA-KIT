@@ -68,7 +68,9 @@ def check_task(task,namespace,run,answers=ROOT/'answers'):
     for c in task['checks']:
         kind=c['type'];ok=False;detail=kind
         if kind in ('resource','ready','field','missing_field'):
-            current=get(c['kind'],c['name']);detail=f"{c['kind']}/{c['name']} {kind}"
+            where=c.get('namespace',namespace)
+            if where!=namespace and not where.startswith(namespace+'-'):raise ValueError('Check outside the lab namespaces')
+            current=get(c['kind'],c['name'],where);detail=f"{c['kind']}/{c['name']} {kind}"
             if kind=='resource':ok=bool(current) and subset(c['expected'],current)
             elif kind=='ready':ok=is_ready(current)
             elif kind=='field':ok=bool(current) and value_at(current,c['path'])==c['equals']

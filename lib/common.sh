@@ -61,6 +61,10 @@ cleanup_cluster_scope() {
         kubectl delete csr jane --ignore-not-found ;;
     16) kubectl delete priorityclass critical-batch --ignore-not-found ;;
     18) kubectl delete namespace cka-d18-frontend --ignore-not-found --wait=true --timeout=180s ;;
+    24) kubectl delete namespace cka-d24-quota --ignore-not-found --wait=true --timeout=180s
+        kubectl delete priorityclass ch4-critical --ignore-not-found
+        kubectl label node cka-14d-worker ch4-disk- >/dev/null 2>&1 || true
+        kubectl taint node cka-14d-worker2 ch4-team- >/dev/null 2>&1 || true ;;
     20) kubectl delete crd backups.cka.io webapps.training.cka.io --ignore-not-found ;;
   esac
 }
