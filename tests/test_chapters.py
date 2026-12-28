@@ -56,7 +56,7 @@ def test_build_keeps_chapters(monkeypatch):
 
 KNOWN_CHECKS = {"resource", "ready", "field", "missing_field", "exec", "logs", "file", "auth", "spread",
                 "condition", "route_conditions", "service_http", "dns_query", "claim_provisioning", "operator_child",
-                "blocked", "node_file", "min"}
+                "blocked", "node_file", "min", "argv"}
 
 
 def test_checks_are_known_types():
@@ -215,3 +215,28 @@ def test_auth_check_can_ask_about_a_user():
 def test_chapter_nine_workspace_ships_its_charts():
     from session_files import STARTER_ASSETS
     assert STARTER_ASSETS[29] == ('charts/mini-web', 'charts/training-operator', 'materials/kustomize/base')
+
+
+def test_log_lines_must_be_separate():
+    check = {'checks': [{'type': 'logs', 'kind': 'pod', 'name': 'counter', 'lines': ['count-1', 'count-2']}]}
+    assert check_task(check, 'cka-d21', lambda *a: (True, 'count-1 count-2\n'))
+    assert not check_task(check, 'cka-d21', lambda *a: (True, 'count-1\ncount-2\n'))
+
+
+def test_argv_check_joins_command_and_args():
+    check = {'checks': [{'type': 'argv', 'name': 'worker', 'equals': ['sleep', '3600']}]}
+    def run(container):
+        return lambda *a: (True, json.dumps({'spec': {'containers': [container]}}))
+    assert not check_task(check, 'cka-d21', run({'command': ['sleep', '3600']}))
+    assert not check_task(check, 'cka-d21', run({'command': ['sleep'], 'args': ['3600']}))
+    assert not check_task(check, 'cka-d21', run({'args': ['sleep', '3600']}))
+    assert check_task(check, 'cka-d21', run({'command': ['sleep 3600']}))
+
+
+def test_damaged_progress_file_is_kept_aside(tmp_path):
+    import progress
+    path = tmp_path / 'progress.json'
+    path.write_text('{broken', encoding='utf-8')
+    progress.record('  [PASS]   21.1 Map', 21, path)
+    assert (tmp_path / 'progress.json.bad').read_text(encoding='utf-8') == '{broken'
+    assert '21.1' in progress.load(path)

@@ -224,6 +224,20 @@
       "title": "Command and args",
       "checks": [
         {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "counter",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36"
+                }
+              ]
+            }
+          }
+        },
+        {
           "type": "ready",
           "kind": "Pod",
           "name": "counter"
@@ -232,7 +246,7 @@
           "type": "logs",
           "kind": "pod",
           "name": "counter",
-          "contains": [
+          "lines": [
             "count-1",
             "count-2",
             "count-3"
@@ -295,15 +309,22 @@
           "name": "worker"
         },
         {
-          "type": "field",
+          "type": "resource",
           "kind": "Pod",
           "name": "worker",
-          "path": [
-            "spec",
-            "containers",
-            0,
-            "command"
-          ],
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "image": "busybox:1.36"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "argv",
+          "name": "worker",
           "equals": [
             "sleep",
             "3600"

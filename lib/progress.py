@@ -25,6 +25,11 @@ def record(output: str, day: int, path: Path | None = None) -> None:
     if not ids:
         return
     passed = load(path)
+    if not passed and path.is_file():
+        try:
+            json.loads(path.read_text(encoding='utf-8'))['passed'].items()
+        except (ValueError, KeyError, TypeError, AttributeError):
+            os.replace(path, path.with_name(path.name + '.bad'))  # keep it for manual recovery
     now = datetime.now(timezone.utc).isoformat(timespec='seconds')
     for exercise in ids:
         passed.setdefault(exercise, now)

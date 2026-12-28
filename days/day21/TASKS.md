@@ -114,7 +114,7 @@ kubectl get pod shop
 
 **Your mission:** Pod `worker` keeps restarting. Fix it so that it runs `sleep 3600` (same name, same image).
 
-**Pass when:** `worker` is Ready and its command is `["sleep","3600"]`.
+**Pass when:** `worker` is Ready and runs `sleep 3600`.
 
 **Check yourself:**
 

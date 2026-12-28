@@ -80,7 +80,12 @@ def check_task(task,namespace,run,answers=ROOT/'answers'):
         elif kind=='logs':
             args=['kubectl','-n',namespace,'logs',f"{c['kind']}/{c['name']}",'--tail=40']
             if c.get('container'):args+=['-c',c['container']]
-            success,out=run(*args);ok=success and all(s in out for s in c['contains']);detail=f"logs from {c['kind']}/{c['name']}"
+            success,out=run(*args);detail=f"logs from {c['kind']}/{c['name']}"
+            ok=(success and all(s in out for s in c.get('contains',[]))
+                and set(c.get('lines',[]))<={line.strip() for line in out.splitlines()})
+        elif kind=='argv':
+            container=(get('Pod',c['name']).get('spec',{}).get('containers') or [{}])[0]
+            ok=container.get('command',[])+container.get('args',[])==c['equals'];detail=f"Pod/{c['name']} runs {' '.join(c['equals'])}"
         elif kind=='auth':
             success,out=run('kubectl','-n',namespace,'auth','can-i',c['verb'],c['resource'],'--as',c.get('user') or f"system:serviceaccount:{namespace}:{c['sa']}")
             ok=(success and out.strip()=='yes') if c['allowed'] else (not success and out.strip()=='no');detail=f"{c.get('user') or c['sa']}: {c['verb']} {c['resource']}"

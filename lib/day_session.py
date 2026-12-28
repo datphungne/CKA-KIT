@@ -12,6 +12,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from chapters import is_chapter
 from safety import MAX_DAY, snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +31,10 @@ def other_days(keep_day: int, namespaces: set[str]) -> list[int]:
     return active
 
 
+def label(day: int) -> str:
+    return f'Chapter {day - 20}' if is_chapter(day) else f'Day {day:02d}'
+
+
 def end_other_days(keep_day: int, run=subprocess.run) -> None:
     if not 1 <= keep_day <= MAX_DAY:
         raise ValueError('Invalid day')
@@ -43,9 +48,9 @@ def end_other_days(keep_day: int, run=subprocess.run) -> None:
         if files.is_dir() and not files.is_symlink():
             namespaces.add(f'cka-d{day:02d}')
     for day in other_days(keep_day, namespaces):
-        print(f'Ending Day {day:02d} before opening Day {keep_day:02d}...', flush=True)
+        print(f'Ending {label(day)} before opening {label(keep_day)}...', flush=True)
         run(['bash', str(ROOT / 'days' / f'day{day:02d}' / 'cleanup.sh')], check=True)
-    print(f'Day {keep_day:02d} selected. Other day workloads have been removed.', flush=True)
+    print(f'{label(keep_day)} selected. Other lab workloads have been removed.', flush=True)
 
 
 def main() -> None:

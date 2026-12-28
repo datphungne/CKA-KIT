@@ -554,7 +554,8 @@ else:
     TASKS[DAY].extend((task['title'], None if task.get('manual') else lambda task=task: grade_task(task, workshop['namespace'], cmd)) for task in workshop['tasks'])
 
 POINTS = {10:[25,20,15,25,15],12:[25,30,20,15,10],14:[25,30,20,15,10]}
-print(f"CKA Practice Day {DAY:02d} — {NS} (read-only checks)")
+TITLE = f"Chapter {DAY - 20}" if is_chapter(DAY) else f"Day {DAY:02d}"
+print(f"CKA Practice {TITLE} — {NS} (read-only checks)")
 passed = failed = manual = earned = 0
 for index,(label,fn) in enumerate(TASKS[DAY],start=1):
     pts = POINTS.get(DAY,[0]*5)[index-1] if index <= 5 else 0

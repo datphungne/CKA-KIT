@@ -5,7 +5,10 @@ alias k=kubectl
 complete -o default -F __start_kubectl k
 export EDITOR=vim KUBE_EDITOR=vim
 export do='--dry-run=client -o yaml'
-PS1='\[\e[36m\]cka:d${CKA_DAY:-??}\[\e[0m\] \[\e[2m\]${CKA_NS}\[\e[0m\] \w \$ '
+# Days 21 and up are chapters 1 and up.
+cka_label=d${CKA_DAY:-??}
+if [ "${CKA_DAY:-0}" -gt 20 ] 2>/dev/null; then cka_label=ch$((10#$CKA_DAY - 20)); fi
+PS1='\[\e[36m\]cka:'"$cka_label"'\[\e[0m\] \[\e[2m\]${CKA_NS}\[\e[0m\] \w \$ '
 cd /workspace
 cat <<MSG
 Isolated lab shell — namespace ${CKA_NS} is the default. Your files: /workspace/answers

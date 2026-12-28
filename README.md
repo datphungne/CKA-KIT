@@ -1,6 +1,6 @@
 # CKA-KIT · Real Kubernetes Practice Console
 
-**14-day bootcamp + 6 topic labs · 253 hands-on CKA exercises · one local web console · a real Kubernetes cluster.**
+**14-day bootcamp + 6 topic labs · 370 hands-on CKA exercises · one local web console · a real Kubernetes cluster.**
 
 **Curriculum coverage:** [Every published CKA competency is mapped to exercises](CURRICULUM.md).
 Complete the kind lessons **and** the [seven VM administration labs](admin/vm/README.md)
@@ -30,13 +30,13 @@ Open **http://127.0.0.1:8765**, pick a day and press **Create cluster & start** 
 
 ## Chapters: the zero-to-hero path
 
-**Chương 1 — Kiến trúc, kubectl, YAML, Pod** (10 lessons and 1 challenge) is the first chapter of the new path; the console opens on it. Each exercise has a **Kiến thức** tab (Vietnamese) beside **Task**. It assumes you know Linux and Docker, not Kubernetes. Days 01–20 stay available while the remaining chapters are written.
+Ten chapters (Chương 1–10, 117 exercises) form the path, and the console opens on Chương 1: architecture and Pods; Deployments and rollouts; configuration and Pod design; scheduling and resources; networking; storage; RBAC and security; cluster maintenance; Helm, Kustomize, CRDs and operators; troubleshooting. Each exercise has a **Kiến thức** tab (Vietnamese) beside **Task**. It assumes you know Linux and Docker, not Kubernetes. Days 01–20 stay available as extra practice. Mock exams for the new path are not written yet.
 
 Exercises that pass **Check lab** are recorded in `answers/progress.json` (the `cka-kit-answers` volume). They survive reloads and **End lab**; your workspace files still do not. `docker compose down -v` erases progress too.
 
 ## Daily workflow
 
-The practice screen shows one question on the left and a full-height terminal on the right. Use the numbered buttons or **Next / ←** to move between questions without reconnecting the terminal. **Mark for review** flags a question; review flags and results exist only in the current page session. Nothing is restored after a reload. Open **Lab library** to switch days, drag the divider to resize the panels, or use **⛶** to expand the terminal. **Check lab** grades all tasks for the selected day and shows PASS / FAIL / MANUAL on the question buttons. Use **End lab** to discard that day's resources, evidence and session results. Reset and diagnostics are in the **•••** menu.
+The practice screen shows one question on the left and a full-height terminal on the right. Use the numbered buttons or **Next / ←** to move between questions without reconnecting the terminal. **Mark for review** flags a question; review flags and results exist only in the current page session. Apart from the record of passed exercises, nothing is restored after a reload. Open **Lab library** to switch days, drag the divider to resize the panels, or use **⛶** to expand the terminal. **Check lab** grades all tasks for the selected day and shows PASS / FAIL / MANUAL on the question buttons. Use **End lab** to discard that day's resources, evidence and session results. Reset and diagnostics are in the **•••** menu.
 
 1. **Choose Day 01–14** (bootcamp) or a **Topic Lab 15–20** in the sidebar. All 240 original exercises are retained. Days 03/20 now have 14 exercises, Days 04/08 have 13, Day 05 has 19, and other days have 12. Exercises 1–5 use `cka-dXX`; kind workshops from exercise 6 onward use `cka-dXX-workshop`. The VM lessons (05.13–05.19) run separately over SSH; the Resources and Events tabs follow the selected exercise.
 2. **Start Lab** seeds both namespaces with that day's workloads and fault scenarios. Starting a day again discards its existing resources and evidence files.
@@ -120,7 +120,7 @@ Browser ── 127.0.0.1:8765 ──► console container (FastAPI)
 
 Day 15.2 restores etcd for the **whole** lab: anything changed elsewhere between your backup and the restore is rolled back. Days 16 and 19 install metrics-server (v0.9.1) on first use.
 
-All 253 instructions are in `WORKBOOK.md` and in the **Exercises** tab. Each `days/dayXX/` folder contains `TASKS.md`, `setup.sh`, `verify.sh`, `cleanup.sh`, `HINTS.yaml` and `workshop.json` (docs links, hint and reference solution per exercise). 238 solutions participate in the live-cluster solution test suite. The remaining 15 are explicitly MANUAL: the seven VM workshops plus original node-administration/evidence drills. VM tasks have complete reference runbooks and `admin/vm/verify.sh`; they are not certified by the kind grader.
+All 253 instructions for Days 01–20 are in `WORKBOOK.md` and in the **Exercises** tab. Each `days/dayXX/` folder contains `TASKS.md`, `setup.sh`, `verify.sh`, `cleanup.sh`, `HINTS.yaml` and `workshop.json` (docs links, hint and reference solution per exercise). 238 solutions participate in the live-cluster solution test suite. The remaining 15 are explicitly MANUAL: the seven VM workshops plus original node-administration/evidence drills. VM tasks have complete reference runbooks and `admin/vm/verify.sh`; they are not certified by the kind grader.
 
 The additional coverage is appended after the original exercises: **03.13–03.14** add LoadBalancer traffic and Gateway repair; **04.13** creates a StorageClass and checks topology-aware provisioning; **05.13–05.19** form the VM administration track; **08.13** repairs an isolated CoreDNS component through Kustomize; **20.13–20.14** install and exercise a real educational operator with namespaced RBAC and owned workloads. Original exercise **03.5** also now requires functioning Ingress/Gateway routing.
 
