@@ -2,8 +2,12 @@
 import importlib.util
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 from chapters import chapter_graders, is_chapter, load_chapter
 from curriculum import exercise_count, load_catalog
@@ -89,3 +93,50 @@ def test_chapter_setup_seeds_every_referenced_pod():
     setup = (ROOT / 'days/day21/setup.sh').read_text(encoding='utf-8')
     seeded = re.findall(r'^  name: (\S+)$', setup, re.M)
     assert seeded == ['mystery', 'inv-a', 'inv-b', 'inv-c', 'vault', 'shop', 'worker', 'db-backend', 'broken-front']
+
+
+@pytest.mark.skipif(not shutil.which('node'), reason='node not installed')
+def test_chapter_exercises_stay_in_the_chapter_namespace():
+    """Days switch to -workshop from question 6; chapters never do."""
+    source = (ROOT / 'web/static/app.js').read_text(encoding='utf-8')
+    helpers = [l for l in source.splitlines() if l.startswith(('function usesWorkshop(', 'function ns('))]
+    script = ('const state={day:21},workspace={questions:{21:8,1:8}};const isChapter=d=>d===21;\n'
+              + '\n'.join(helpers) + '\nconsole.log(ns());state.day=1;console.log(ns());')
+    out = subprocess.run(['node', '-e', script], capture_output=True, text=True)
+    assert out.stdout.split() == ['cka-d21', 'cka-d01-workshop'], out.stderr
+    assert source.count('>=5') == 1, 'the workshop rule must live only in usesWorkshop'
+
+
+def file_checks(number, files, tmp_path):
+    """Grade only the file checks of exercise 21.<number> against the given answer files."""
+    for name, text in files.items():
+        (tmp_path / name).write_text(text, encoding='utf-8')
+    task = load_chapter(21)['tasks'][number - 1]
+    only = {'checks': [c for c in task['checks'] if c['type'] == 'file']}
+    return check_task(only, 'cka-d21', lambda *a: (False, ''), tmp_path)
+
+
+def test_node_list_needs_every_node_name(tmp_path):
+    system = ' '.join(f'pod/{n}-cka-14d-control-plane' for n in
+                      ('etcd', 'kube-apiserver', 'kube-scheduler', 'kube-controller-manager'))
+    missing = 'node/cka-14d-control-plane\nnode/cka-14d-worker2\n'
+    assert file_checks(1, {'21-01-nodes.txt': missing, '21-01-system.txt': system}, tmp_path)
+    full = missing + 'node/cka-14d-worker\n'
+    assert not file_checks(1, {'21-01-nodes.txt': full, '21-01-system.txt': system}, tmp_path)
+
+
+def test_manifest_must_describe_the_greeter_pod(tmp_path):
+    assert file_checks(4, {'21-04-pod.yaml': 'kind: Pod\n'}, tmp_path)
+
+
+def test_answers_without_a_selector_fail(tmp_path):
+    every_image = 'nginx:1.27 redis:7 busybox:1.36 httpd:2.4'
+    assert file_checks(6, {'21-06-images.txt': every_image}, tmp_path)
+    assert file_checks(11, {'21-11-backend.txt': 'pod/api\npod/db-backend\npod/mystery\n'}, tmp_path)
+    assert not file_checks(11, {'21-11-backend.txt': 'pod/api\npod/db-backend\n'}, tmp_path)
+
+
+def test_labelling_beyond_prod_fails():
+    checks = load_chapter(21)['tasks'][4]['checks']
+    unlabelled = {c['name'] for c in checks if c['type'] == 'missing_field'}
+    assert unlabelled == {'inv-b', 'mystery', 'vault', 'db-backend'}

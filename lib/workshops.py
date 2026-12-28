@@ -84,7 +84,11 @@ def check_task(task,namespace,run,answers=ROOT/'answers'):
             ok=(success and out.strip()=='yes') if c['allowed'] else (not success and out.strip()=='no');detail=f"{c['sa']}: {c['verb']} {c['resource']}"
         elif kind=='file':
             target=(answers/c['name']).resolve();base=answers.resolve()
-            ok=target.is_relative_to(base) and target.is_file() and all(s in target.read_text(encoding='utf-8',errors='replace') for s in c['contains']);detail=f"answers/{c['name']}"
+            ok=target.is_relative_to(base) and target.is_file();detail=f"answers/{c['name']}"
+            if ok:
+                text=target.read_text(encoding='utf-8',errors='replace');words=set(text.replace('/',' ').split())
+                ok=(all(s in text for s in c.get('contains',[])) and all(w in words for w in c.get('words',[]))
+                    and not any(s in text for s in c.get('excludes',[])))
         elif kind=='spread':
             success,out=run('kubectl','-n',namespace,'get','pods','-l',c['selector'],'-o','json')
             pods=json.loads(out).get('items',[]) if success else []

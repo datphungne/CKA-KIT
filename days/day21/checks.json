@@ -8,7 +8,7 @@
         {
           "type": "file",
           "name": "21-01-nodes.txt",
-          "contains": [
+          "words": [
             "cka-14d-control-plane",
             "cka-14d-worker",
             "cka-14d-worker2"
@@ -17,7 +17,7 @@
         {
           "type": "file",
           "name": "21-01-system.txt",
-          "contains": [
+          "words": [
             "etcd-cka-14d-control-plane",
             "kube-apiserver-cka-14d-control-plane",
             "kube-scheduler-cka-14d-control-plane",
@@ -89,7 +89,11 @@
           "type": "file",
           "name": "21-04-pod.yaml",
           "contains": [
-            "kind: Pod"
+            "kind: Pod",
+            "greeter",
+            "busybox:1.36",
+            "GREETING",
+            "3600"
           ]
         },
         {
@@ -163,6 +167,36 @@
             "labels",
             "audited"
           ]
+        },
+        {
+          "type": "missing_field",
+          "kind": "Pod",
+          "name": "mystery",
+          "path": [
+            "metadata",
+            "labels",
+            "audited"
+          ]
+        },
+        {
+          "type": "missing_field",
+          "kind": "Pod",
+          "name": "vault",
+          "path": [
+            "metadata",
+            "labels",
+            "audited"
+          ]
+        },
+        {
+          "type": "missing_field",
+          "kind": "Pod",
+          "name": "db-backend",
+          "path": [
+            "metadata",
+            "labels",
+            "audited"
+          ]
         }
       ]
     },
@@ -177,6 +211,10 @@
             "nginx:1.27",
             "redis:7",
             "busybox:1.36"
+          ],
+          "excludes": [
+            "httpd:2.4",
+            "nginx:1.27-missing"
           ]
         }
       ]
@@ -344,6 +382,15 @@
           "contains": [
             "api",
             "db-backend"
+          ],
+          "excludes": [
+            "mystery",
+            "inv-",
+            "broken-front",
+            "vault",
+            "shop",
+            "worker",
+            "greeter"
           ]
         }
       ]
