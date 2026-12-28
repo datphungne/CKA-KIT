@@ -546,8 +546,12 @@ TASKS: dict[int, list[tuple[str, Any]]] = {
 }
 
 from workshops import load_workshop, grade_task
-workshop = load_workshop(DAY)
-TASKS[DAY].extend((task['title'], None if task.get('manual') else lambda task=task: grade_task(task, workshop['namespace'], cmd)) for task in workshop['tasks'])
+from chapters import chapter_graders, is_chapter
+if is_chapter(DAY):
+    TASKS[DAY] = chapter_graders(DAY, grade_task, cmd)
+else:
+    workshop = load_workshop(DAY)
+    TASKS[DAY].extend((task['title'], None if task.get('manual') else lambda task=task: grade_task(task, workshop['namespace'], cmd)) for task in workshop['tasks'])
 
 POINTS = {10:[25,20,15,25,15],12:[25,30,20,15,10],14:[25,30,20,15,10]}
 print(f"CKA Practice Day {DAY:02d} — {NS} (read-only checks)")

@@ -5,10 +5,10 @@ import re
 import sys
 from pathlib import Path
 
-from chapters import is_chapter, load_chapter
+from chapters import chapter_graders, is_chapter, load_chapter
 from curriculum import exercise_count, load_catalog
 from hints import load_hints
-from workshops import load_workshop
+from workshops import check_task, load_workshop
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,3 +46,28 @@ def test_build_keeps_chapters(monkeypatch):
     merged = build.merge_catalog([fresh], {'days': [old, chapter]})
     assert merged['days'] == [fresh, chapter]
     assert merged['totalExercises'] == 14 and merged['bootcampDays'] == 14
+
+
+KNOWN_CHECKS = {'resource', 'ready', 'field', 'missing_field', 'exec', 'logs', 'file'}
+
+
+def test_checks_are_known_types():
+    for day in chapter_days():
+        for task in load_chapter(day)['tasks']:
+            assert task['checks'], task['id']
+            assert {c['type'] for c in task['checks']} <= KNOWN_CHECKS, task['id']
+
+
+def test_empty_cluster_fails_every_task(tmp_path):
+    for day in chapter_days():
+        data = load_chapter(day)
+        for task in data['tasks']:
+            assert check_task(task, data['namespace'], lambda *a: (False, ''), tmp_path), task['id']
+
+
+def test_graders_follow_chapter_order():
+    seen = []
+    graders = chapter_graders(21, lambda task, ns, run: seen.append((task['id'], ns)) or True, run=None)
+    assert [title for title, _ in graders] == [t['title'] for t in load_chapter(21)['tasks']]
+    assert all(fn() for _, fn in graders)
+    assert seen == [(t['id'], 'cka-d21') for t in load_chapter(21)['tasks']]

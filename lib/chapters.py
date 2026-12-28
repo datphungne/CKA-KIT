@@ -19,3 +19,9 @@ def load_chapter(day: int) -> dict:
     if [t['id'] for t in data['tasks']] != [f'{int(day):02d}.{i}' for i in range(1, spec['exerciseCount'] + 1)]:
         raise ValueError('Invalid chapter exercise IDs')
     return data
+
+
+def chapter_graders(day: int, grade, run) -> list:
+    """(title, check) pairs in exercise order; `grade` is workshops.grade_task."""
+    data = load_chapter(day)
+    return [(task['title'], lambda task=task: grade(task, data['namespace'], run)) for task in data['tasks']]
