@@ -152,7 +152,15 @@
       "title": "Scheduling và tài nguyên",
       "exerciseCount": 12,
       "manualCount": 0
+    },
+    {
+      "day": 25,
+      "kind": "chapter",
+      "chapter": 5,
+      "title": "Network: Service, DNS, Policy, Ingress",
+      "exerciseCount": 13,
+      "manualCount": 0
     }
   ],
-  "totalExercises": 297
+  "totalExercises": 310
 }

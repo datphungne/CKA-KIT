@@ -1,0 +1,171 @@
+exercises:
+  '25.1':
+    docs:
+    - title: Service
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    hint: '`kubectl expose deployment`.'
+    automated: true
+    solution: 'kubectl rollout status deployment/web --timeout=180s
+
+      kubectl expose deployment web --name=web-svc --port=80 --target-port=80
+
+      for i in $(seq 1 30); do kubectl exec client -- wget -T 3 -qO /dev/null http://web-svc && break;
+      sleep 2; done
+
+      kubectl exec client -- wget -T 3 -qO /dev/null http://web-svc
+
+      '
+  '25.2':
+    docs:
+    - title: Debug Services
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+    hint: Compare the Service selector with the labels of the Pods.
+    automated: true
+    solution: 'kubectl set selector service/orders app=orders
+
+      for i in $(seq 1 30); do kubectl exec client -- wget -T 3 -qO /dev/null http://orders && break;
+      sleep 2; done
+
+      kubectl exec client -- wget -T 3 -qO /dev/null http://orders
+
+      '
+  '25.3':
+    docs:
+    - title: Debug Services
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+    hint: The endpoints show which container port is being used.
+    automated: true
+    solution: 'kubectl patch service billing --type=json -p ''[{"op":"replace","path":"/spec/ports/0/targetPort","value":80}]''
+
+      for i in $(seq 1 30); do kubectl exec client -- wget -T 3 -qO /dev/null http://billing && break;
+      sleep 2; done
+
+      kubectl exec client -- wget -T 3 -qO /dev/null http://billing
+
+      '
+  '25.4':
+    docs:
+    - title: DNS for Services and Pods
+      url: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
+    hint: The full name is `<service>.<namespace>.svc.cluster.local`.
+    automated: true
+    solution: 'kubectl exec client -- nslookup catalog.cka-d25.svc.cluster.local > answers/25-04-dns.txt
+
+      cat answers/25-04-dns.txt
+
+      '
+  '25.5':
+    docs:
+    - title: Type NodePort
+      url: https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport
+    hint: Generate YAML from `expose --type=NodePort`, then set `nodePort`.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Service\nmetadata:\n  name: web-np\n\
+      spec:\n  type: NodePort\n  selector: {app: web}\n  ports:\n  - {port: 80, targetPort: 80, nodePort:\
+      \ 30090}\nEOF\nkubectl apply -f /tmp/answer.yaml\n"
+  '25.6':
+    docs:
+    - title: Type LoadBalancer
+      url: https://kubernetes.io/docs/concepts/services-networking/service/#loadbalancer
+    hint: Set `--type=LoadBalancer`. The lab runs MetalLB, which assigns the address.
+    automated: true
+    solution: 'kubectl expose deployment web --name=web-lb --type=LoadBalancer --port=80
+
+      kubectl wait --for=jsonpath=''{.status.loadBalancer.ingress[0].ip}'' service/web-lb --timeout=120s
+
+      sleep 5
+
+      '
+  '25.7':
+    docs:
+    - title: Headless Services
+      url: https://kubernetes.io/docs/concepts/services-networking/service/#headless-services
+    hint: '`clusterIP: None`.'
+    automated: true
+    solution: 'kubectl expose deployment web --name=web-headless --port=80 --cluster-ip=None
+
+      sleep 5
+
+      for i in $(seq 1 30); do kubectl exec client -- nslookup web-headless.cka-d25.svc.cluster.local
+      > answers/25-07-headless.txt && break; sleep 2; done
+
+      kubectl exec client -- nslookup web-headless.cka-d25.svc.cluster.local > answers/25-07-headless.txt
+
+      '
+  '25.8':
+    docs:
+    - title: Network policies
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: Select the Pods, list `Ingress` in `policyTypes`, and give no rules.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\n\
+      metadata:\n  name: closed-deny\nspec:\n  podSelector:\n    matchLabels: {app: closed}\n  policyTypes:\
+      \ [Ingress]\nEOF\nkubectl apply -f /tmp/answer.yaml\nsleep 5\n"
+  '25.9':
+    docs:
+    - title: Network policies
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: One ingress rule with a `from.podSelector` and `ports`.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\n\
+      metadata:\n  name: vault-allow\nspec:\n  podSelector:\n    matchLabels: {app: vault}\n  policyTypes:\
+      \ [Ingress]\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels: {role: friend}\n  \
+      \  ports:\n    - {protocol: TCP, port: 80}\nEOF\nkubectl apply -f /tmp/answer.yaml\nsleep 5\n"
+  '25.10':
+    docs:
+    - title: Network policies
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: An egress policy that forgets DNS breaks every name lookup.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\n\
+      metadata:\n  name: sender-egress\nspec:\n  podSelector:\n    matchLabels: {app: sender}\n  policyTypes:\
+      \ [Egress]\n  egress:\n  - ports:\n    - {protocol: UDP, port: 53}\n    - {protocol: TCP, port:\
+      \ 53}\n  - to:\n    - podSelector:\n        matchLabels: {app: catalog}\n    ports:\n    - {protocol:\
+      \ TCP, port: 80}\nEOF\nkubectl apply -f /tmp/answer.yaml\nsleep 5\n"
+  '25.11':
+    docs:
+    - title: Ingress
+      url: https://kubernetes.io/docs/concepts/services-networking/ingress/
+    hint: '`kubectl create ingress` accepts `--class` and `--rule="host/path*=service:port"`.'
+    automated: true
+    solution: 'kubectl create ingress shop-ingress --class=cka-traefik --rule="shop.local/*=catalog:80"
+
+      for i in $(seq 1 30); do kubectl exec client -- wget -T 3 -qO /dev/null --header="Host: shop.local"
+      http://cka-traefik.cka-network-system.svc.cluster.local && break; sleep 2; done
+
+      kubectl exec client -- wget -T 3 -qO /dev/null --header="Host: shop.local" http://cka-traefik.cka-network-system.svc.cluster.local
+
+      '
+  '25.12':
+    docs:
+    - title: Gateway API
+      url: https://kubernetes.io/docs/concepts/services-networking/gateway/
+    - title: HTTPRoute
+      url: https://gateway-api.sigs.k8s.io/api-types/httproute/
+    hint: The route names its Gateway in `parentRefs`.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\n\
+      metadata:\n  name: shop-gw\nspec:\n  gatewayClassName: cka-traefik\n  listeners:\n  - {name: http,\
+      \ port: 8000, protocol: HTTP, hostname: gw.local}\n---\napiVersion: gateway.networking.k8s.io/v1\n\
+      kind: HTTPRoute\nmetadata:\n  name: shop-route\nspec:\n  parentRefs:\n  - {name: shop-gw, sectionName:\
+      \ http}\n  hostnames: [gw.local]\n  rules:\n  - matches:\n    - path: {type: PathPrefix, value:\
+      \ /}\n    backendRefs:\n    - {name: catalog, port: 80}\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      for i in $(seq 1 30); do kubectl exec client -- wget -T 3 -qO /dev/null --header=\"Host: gw.local\"\
+      \ http://cka-traefik.cka-network-system.svc.cluster.local && break; sleep 2; done\nkubectl exec\
+      \ client -- wget -T 3 -qO /dev/null --header=\"Host: gw.local\" http://cka-traefik.cka-network-system.svc.cluster.local\n"
+  '25.13':
+    docs:
+    - title: Service
+      url: https://kubernetes.io/docs/concepts/services-networking/service/
+    - title: Network policies
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: Every step is covered by an earlier lesson of this chapter.
+    automated: true
+    solution: "kubectl wait --for=condition=Ready pod/final-api pod/final-db --timeout=180s\nkubectl expose\
+      \ pod final-api --name=final-svc --port=8080 --target-port=80\nkubectl set selector service/final-db\
+      \ app=final-db\ncat > /tmp/answer.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\n\
+      metadata:\n  name: final-db-allow\nspec:\n  podSelector:\n    matchLabels: {app: final-db}\n  policyTypes:\
+      \ [Ingress]\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels: {app: final-api}\n\
+      EOF\nkubectl apply -f /tmp/answer.yaml\nsleep 5\nfor i in $(seq 1 30); do kubectl exec client --\
+      \ wget -T 3 -qO /dev/null http://final-svc:8080 && break; sleep 2; done\nkubectl exec client --\
+      \ wget -T 3 -qO /dev/null http://final-svc:8080\n"

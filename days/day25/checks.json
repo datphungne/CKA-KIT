@@ -1,0 +1,443 @@
+{
+  "namespace": "cka-d25",
+  "tasks": [
+    {
+      "id": "25.1",
+      "title": "Give Pods one stable address",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "web-svc",
+          "path": [
+            "spec",
+            "selector",
+            "app"
+          ],
+          "equals": "web"
+        },
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "5",
+            "-qO-",
+            "http://web-svc"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "25.2",
+      "title": "A Service with no endpoints",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "orders",
+          "path": [
+            "spec",
+            "selector",
+            "app"
+          ],
+          "equals": "orders"
+        },
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "5",
+            "-qO-",
+            "http://orders"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "25.3",
+      "title": "The wrong target port",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "billing",
+          "path": [
+            "spec",
+            "ports",
+            0,
+            "port"
+          ],
+          "equals": 80
+        },
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "billing",
+          "path": [
+            "spec",
+            "ports",
+            0,
+            "targetPort"
+          ],
+          "equals": 80
+        },
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "5",
+            "-qO-",
+            "http://billing"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "25.4",
+      "title": "Names inside the cluster",
+      "checks": [
+        {
+          "type": "file",
+          "name": "25-04-dns.txt",
+          "contains": [
+            "catalog.cka-d25.svc.cluster.local",
+            "Address"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "25.5",
+      "title": "Open a port on every node",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "web-np",
+          "path": [
+            "spec",
+            "type"
+          ],
+          "equals": "NodePort"
+        },
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "web-np",
+          "path": [
+            "spec",
+            "ports",
+            0,
+            "nodePort"
+          ],
+          "equals": 30090
+        },
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "web-np",
+          "path": [
+            "spec",
+            "selector",
+            "app"
+          ],
+          "equals": "web"
+        },
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "5",
+            "-qO-",
+            "http://web-np"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "25.6",
+      "title": "A real load balancer address",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "web-lb",
+          "path": [
+            "spec",
+            "type"
+          ],
+          "equals": "LoadBalancer"
+        },
+        {
+          "type": "service_http",
+          "name": "web-lb",
+          "pod": "client",
+          "external": true,
+          "contains": [
+            "Welcome to nginx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "25.7",
+      "title": "Headless Services",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "web-headless",
+          "path": [
+            "spec",
+            "clusterIP"
+          ],
+          "equals": "None"
+        },
+        {
+          "type": "file",
+          "name": "25-07-headless.txt",
+          "contains": [
+            "web-headless",
+            "Address"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "25.8",
+      "title": "Deny all incoming traffic",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "closed"
+        },
+        {
+          "type": "blocked",
+          "pod": "stranger",
+          "host": "closed"
+        },
+        {
+          "type": "blocked",
+          "pod": "friend",
+          "host": "closed"
+        }
+      ]
+    },
+    {
+      "id": "25.9",
+      "title": "Allow only the right client",
+      "checks": [
+        {
+          "type": "exec",
+          "pod": "friend",
+          "args": [
+            "wget",
+            "-T",
+            "5",
+            "-qO-",
+            "http://vault"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        },
+        {
+          "type": "blocked",
+          "pod": "stranger",
+          "host": "vault"
+        }
+      ]
+    },
+    {
+      "id": "25.10",
+      "title": "Restrict outgoing traffic",
+      "checks": [
+        {
+          "type": "exec",
+          "pod": "sender",
+          "args": [
+            "wget",
+            "-T",
+            "5",
+            "-qO-",
+            "http://catalog"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        },
+        {
+          "type": "blocked",
+          "pod": "sender",
+          "host": "other"
+        }
+      ]
+    },
+    {
+      "id": "25.11",
+      "title": "Route HTTP with Ingress",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Ingress",
+          "name": "shop-ingress",
+          "path": [
+            "spec",
+            "ingressClassName"
+          ],
+          "equals": "cka-traefik"
+        },
+        {
+          "type": "resource",
+          "kind": "Ingress",
+          "name": "shop-ingress",
+          "expected": {
+            "spec": {
+              "rules": [
+                {
+                  "host": "shop.local",
+                  "http": {
+                    "paths": [
+                      {
+                        "backend": {
+                          "service": {
+                            "name": "catalog",
+                            "port": {
+                              "number": 80
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "5",
+            "-qO-",
+            "--header=Host: shop.local",
+            "http://cka-traefik.cka-network-system.svc.cluster.local"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "25.12",
+      "title": "Route HTTP with Gateway API",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Gateway",
+          "name": "shop-gw",
+          "path": [
+            "spec",
+            "gatewayClassName"
+          ],
+          "equals": "cka-traefik"
+        },
+        {
+          "type": "route_conditions",
+          "name": "shop-route",
+          "gateway": "shop-gw"
+        },
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "5",
+            "-qO-",
+            "--header=Host: gw.local",
+            "http://cka-traefik.cka-network-system.svc.cluster.local"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "25.13",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "5",
+            "-qO-",
+            "http://final-svc:8080"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        },
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "final-db",
+          "path": [
+            "spec",
+            "selector",
+            "app"
+          ],
+          "equals": "final-db"
+        },
+        {
+          "type": "exec",
+          "pod": "final-api",
+          "args": [
+            "curl",
+            "-s",
+            "-m",
+            "5",
+            "http://final-db"
+          ],
+          "contains": [
+            "Welcome to nginx"
+          ]
+        },
+        {
+          "type": "blocked",
+          "pod": "stranger",
+          "host": "final-db"
+        }
+      ]
+    }
+  ]
+}
