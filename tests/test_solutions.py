@@ -15,7 +15,7 @@ from test_integration import run_action, call
 
 pytestmark = pytest.mark.skipif(os.environ.get('CKA_INTEGRATION') != '1', reason='set CKA_INTEGRATION=1')
 
-DAYS = [int(d) for d in os.environ.get('CKA_DAYS', ','.join(map(str, range(1, 22)))).split(',')]
+DAYS = [int(d) for d in os.environ.get('CKA_DAYS', ','.join(map(str, range(1, 31)))).split(',')]
 CONSOLE = 'cka-kit-console-1'
 
 # Same environment the browser terminal gets: day namespace as default, cwd /workspace.

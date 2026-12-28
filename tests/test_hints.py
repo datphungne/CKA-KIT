@@ -11,7 +11,7 @@ from hints import EXAM_DOC_HOSTS, HintError, _check_exercise, load_hints
 from curriculum import exercise_count
 
 ROOT = Path(__file__).resolve().parents[1]
-DAYS = range(1, 21)
+DAYS = range(1, 21)  # chapters are validated in test_chapters.py
 
 
 def task_ids(day):

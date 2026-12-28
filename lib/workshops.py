@@ -133,6 +133,9 @@ def check_task(task,namespace,run,answers=ROOT/'answers'):
                 and app.get('status',{}).get('observedGeneration')==app.get('metadata',{}).get('generation')
                 and current_condition(app,'Ready'))
             detail=f"WebApp/{c['name']} reconciled owned Deployment"
+        elif kind=='node_file':
+            if c['node'] not in ('cka-14d-control-plane','cka-14d-worker','cka-14d-worker2'):raise ValueError('Not a lab node')
+            ok,_=run('docker','exec',c['node'],'test','-s',c['path']);detail=f"{c['path']} on {c['node']}"
         elif kind=='blocked':
             client=get('Pod',c['pod']);svc=get('Service',c['host']);ip=svc.get('spec',{}).get('clusterIP')
             # Test the Service IP: a DNS failure must never count as traffic isolation.

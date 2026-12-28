@@ -15,12 +15,12 @@ def isolated_files(tmp_path,monkeypatch):
 
 def test_discovery_keeps_current_day_and_ignores_unrelated_namespaces():
     names={'cka-d01','cka-d01-workshop','cka-d07-workshop','cka-d18-frontend',
-           'cka-d20','production','kube-system','cka-d7','cka-d22','cka-d01-other'}
+           'cka-d20','production','kube-system','cka-d7','cka-d31','cka-d01-other'}
     assert other_days(1,names)==[7,18,20]
     assert other_days(7,names)==[1,18,20]
 
 
-@pytest.mark.parametrize('day',[0,22,-1])
+@pytest.mark.parametrize('day',[0,31,-1])
 def test_invalid_target_is_rejected_before_any_command(day):
     def never(*args,**kwargs):
         pytest.fail('Command executed for an invalid day')

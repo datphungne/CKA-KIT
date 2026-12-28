@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+import safety
+
 from chapters import chapter_graders, is_chapter, load_chapter
 from curriculum import exercise_count, load_catalog
 from hints import load_hints
@@ -52,7 +54,9 @@ def test_build_keeps_chapters(monkeypatch):
     assert merged['totalExercises'] == 14 and merged['bootcampDays'] == 14
 
 
-KNOWN_CHECKS = {'resource', 'ready', 'field', 'missing_field', 'exec', 'logs', 'file'}
+KNOWN_CHECKS = {"resource", "ready", "field", "missing_field", "exec", "logs", "file", "auth", "spread",
+                "condition", "route_conditions", "service_http", "dns_query", "claim_provisioning", "operator_child",
+                "blocked", "node_file"}
 
 
 def test_checks_are_known_types():
@@ -140,3 +144,42 @@ def test_labelling_beyond_prod_fails():
     checks = load_chapter(21)['tasks'][4]['checks']
     unlabelled = {c['name'] for c in checks if c['type'] == 'missing_field'}
     assert unlabelled == {'inv-b', 'mystery', 'vault', 'db-backend'}
+
+
+def test_day_limit_follows_the_catalog():
+    assert safety.MAX_DAY == max(d['day'] for d in load_catalog()['days'])
+
+
+def test_node_file_check_reads_from_a_lab_node():
+    calls = []
+    task = {'checks': [{'type': 'node_file', 'node': 'cka-14d-control-plane', 'path': '/opt/x.db'}]}
+    assert not check_task(task, 'cka-d28', lambda *a: calls.append(a) or (True, ''))
+    assert calls == [('docker', 'exec', 'cka-14d-control-plane', 'test', '-s', '/opt/x.db')]
+    with pytest.raises(ValueError):
+        check_task({'checks': [{'type': 'node_file', 'node': 'other', 'path': '/x'}]}, 'n', lambda *a: (True, ''))
+
+
+def test_builder_writes_a_loadable_chapter(tmp_path):
+    builder = load_builder()
+    (tmp_path / 'web/static').mkdir(parents=True)
+    (tmp_path / 'web/static/curriculum.json').write_text('{"days": [], "totalExercises": 0, "bootcampDays": 14}')
+    chapter = builder.Chapter(2, 'T')
+    chapter.lesson('A', 5, 'do', 'done', 'kubectl get pods', 'hint', [('d', 'https://kubernetes.io/docs/')],
+                   'echo hi', [builder.ready('Pod', 'a')], '## x')
+    chapter.seed({'apiVersion': 'v1', 'kind': 'Pod', 'metadata': {'name': 'seeded'}})
+    chapter.write(tmp_path)
+    day = tmp_path / 'days/day22'
+    assert json.loads((day / 'checks.json').read_text(encoding='utf-8'))['tasks'][0]['id'] == '22.1'
+    assert '## Exercise 22.1 — A (5 min)' in (day / 'TASKS.md').read_text(encoding='utf-8')
+    assert (day / 'knowledge/22.1.md').is_file() and 'reset_day 22' in (day / 'setup.sh').read_text()
+    assert b'\r' not in (day / 'setup.sh').read_bytes()
+    catalog = json.loads((tmp_path / 'web/static/curriculum.json').read_text(encoding='utf-8'))
+    assert catalog['days'][0] == {'day': 22, 'kind': 'chapter', 'chapter': 2, 'title': 'T', 'exerciseCount': 1, 'manualCount': 0}
+    assert catalog['totalExercises'] == 1
+
+
+def load_builder():
+    spec = importlib.util.spec_from_file_location('chapter_builder', ROOT / 'materials/chapters/builder.py')
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    return builder

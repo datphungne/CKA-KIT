@@ -4,10 +4,13 @@ import json
 import os
 import subprocess
 import tempfile
+from pathlib import Path
 import yaml
 
 CONTEXT = 'kind-cka-14d'
-MAX_DAY = 21  # days 1..20, then chapters from 21
+# Days 1..20 plus the chapters from 21 onwards, as listed in the catalog.
+MAX_DAY = max(d['day'] for d in json.loads((Path(__file__).resolve().parents[1]
+              / 'web/static/curriculum.json').read_text(encoding='utf-8'))['days'])
 CLUSTER = 'cka-14d'
 
 def run(args):

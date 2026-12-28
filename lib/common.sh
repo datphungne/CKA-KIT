@@ -13,7 +13,7 @@ require_lab_cluster() {
 }
 kubectl() { command kubectl --context "$EXPECTED_CONTEXT" "$@"; }
 ns_for_day() {
-  [[ "$1" =~ ^(0?[1-9]|1[0-9]|2[01])$ ]] || { echo 'Invalid day' >&2; return 2; }
+  [[ "$1" =~ ^(0?[1-9]|[12][0-9]|30)$ ]] || { echo 'Invalid day' >&2; return 2; }
   printf 'cka-d%02d' "$((10#$1))"
 }
 restore_day_nodes() {
