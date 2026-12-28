@@ -46,6 +46,7 @@ from safety import MAX_DAY, snapshot, trusted_config
 from netguard import from_lab_network, lab_networks
 from hints import HintError, load_hints
 from curriculum import load_catalog
+from knowledge import load_knowledge
 from session_files import prepare_workspace
 from terminal_stream import ShellStartup, dimensions
 
@@ -184,7 +185,7 @@ def get_day(day: int):
         hints, hint_error = {}, str(exc)
     else:
         hint_error = ''
-    return {'day': day, 'namespace': namespace(day), 'markdown': iso_day(day), 'hints': hints, 'hintError': hint_error}
+    return {'day': day, 'namespace': namespace(day), 'markdown': iso_day(day), 'hints': hints, 'hintError': hint_error, 'knowledge': load_knowledge(day)}
 
 
 @app.get('/api/resources/{day}')
