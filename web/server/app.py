@@ -47,6 +47,7 @@ from netguard import from_lab_network, lab_networks
 from hints import HintError, load_hints
 from curriculum import load_catalog
 from knowledge import load_knowledge
+import progress
 from session_files import prepare_workspace
 from terminal_stream import ShellStartup, dimensions
 
@@ -176,6 +177,11 @@ def curriculum():
     return load_catalog()
 
 
+@app.get('/api/progress')
+def get_progress():
+    return {'passed': progress.load()}
+
+
 @app.get('/api/day/{day}')
 def get_day(day: int):
     safe_day(day)
@@ -264,6 +270,12 @@ def launch_job(job: dict, args: list[str]):
                 job['output'] = (job['output'] + line)[-160_000:]
         code = p.wait()
         deadline.cancel()
+        if job.get('action') == 'verify':
+            # Before 'finished', so the browser sees it on its next fetch.
+            try:
+                progress.record(job['output'], job['day'])
+            except OSError as exc:
+                job['output'] += f'\nWARNING: progress not saved: {exc}\n'
         with _job_lock:
             job['code'] = code
             job['state'] = 'finished'
