@@ -17,13 +17,14 @@
 <button class="drawer-backdrop hidden" id="drawerBackdrop" aria-label="Close lab library"></button>
 <aside class="sidebar" id="sidebar" aria-label="Lab library" inert>
 <div class="library-heading"><div><span class="eyebrow">YOUR LEARNING PATH</span><h2>Lab library</h2><p class="library-note">Switching days ends the current lab.</p></div><button class="icon-button" id="closeLibrary" aria-label="Close lab library">✕</button></div>
-<button class="sidebar-link" id="navOverview">14-day bootcamp <span>+ 6 topic labs</span></button><div class="side-group">BOOTCAMP · DAYS 01–14</div><div class="day-list" id="dayList"></div>
+<button class="sidebar-link" id="navOverview">Lộ trình CKA <span>chương · bootcamp · topic labs</span></button><div class="day-list" id="dayList"></div>
 <div class="side-footer"><span class="dot" id="sidebarDot"></span><span id="sidebarState">Checking cluster…</span></div>
 </aside>
 <div id="workspaceNotice" class="workspace-notice" role="status">Connecting to your local workspace…</div>
 <main class="workspace-grid" id="workspace">
 <section class="left-panel" aria-label="Lab instructions">
-<nav class="panel-tabs" aria-label="Lab views"><button class="panel-tab active" data-left-tab="tasks">Task</button><button class="panel-tab" data-left-tab="resources">Resources</button><button class="panel-tab" data-left-tab="events">Events</button></nav>
+<nav class="panel-tabs" aria-label="Lab views"><button class="panel-tab hidden" data-left-tab="knowledge">Kiến thức</button><button class="panel-tab active" data-left-tab="tasks">Task</button><button class="panel-tab" data-left-tab="resources">Resources</button><button class="panel-tab" data-left-tab="events">Events</button></nav>
+<div class="panel-content hidden scroll-panel" id="knowledgePanel"><p class="question-label" id="knowledgeLabel"></p><div id="knowledgeBody" class="knowledge"></div><button class="btn next" id="startExercise">Làm bài này →</button></div>
 <div class="panel-content" id="tasksPanel">
 <div class="question-navigation"><span class="question-caption">QUESTIONS</span><div id="questionNav" class="question-numbers" aria-label="Choose question"></div><span id="questionCount">—</span></div>
 <div class="question-scroll" id="questionScroll"><div class="question-meta"><span class="question-label" id="questionLabel">QUESTION 01</span><button id="flagQuestion" class="flag-button" aria-pressed="false">⚑ Mark for review</button></div><div id="taskList" class="task-list"><div class="empty-message">Loading exercises…</div></div></div>

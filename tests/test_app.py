@@ -240,3 +240,9 @@ def test_reaper_retries_until_container_gone(monkeypatch):
     monkeypatch.setattr(console, 'cli', fake_cli)
     assert console.reap_terminal_container('cka-terminal-x', delay=0) is True
     assert calls.count(['docker', 'rm']) == 2
+
+
+def test_index_has_knowledge_tab(client):
+    html = client.get('/').text
+    assert 'data-left-tab="knowledge"' in html and 'id="knowledgePanel"' in html
+    assert html.index('data-left-tab="knowledge"') < html.index('data-left-tab="tasks"')
