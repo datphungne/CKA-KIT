@@ -77,3 +77,15 @@ def test_chapter_one_follows_the_planned_path():
     titles = [t['title'] for t in load_chapter(21)['tasks']]
     assert titles[:5] == ['Map the cluster', 'Investigate a Pod', 'Run your first Pod',
                           'Write a Pod in YAML', 'Organise with labels']
+
+
+def test_chapter_one_ends_with_a_challenge():
+    titles = [t['title'] for t in load_chapter(21)['tasks']]
+    assert titles[5:] == ['Extract data with JSONPath', 'Command and args', 'Look inside a running Pod',
+                          'Fix an image pull error', 'Fix a crashing Pod', 'Chapter challenge']
+
+
+def test_chapter_setup_seeds_every_referenced_pod():
+    setup = (ROOT / 'days/day21/setup.sh').read_text(encoding='utf-8')
+    seeded = re.findall(r'^  name: (\S+)$', setup, re.M)
+    assert seeded == ['mystery', 'inv-a', 'inv-b', 'inv-c', 'vault', 'shop', 'worker', 'db-backend', 'broken-front']

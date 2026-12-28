@@ -61,3 +61,70 @@ kubectl exec greeter -- printenv GREETING
 ```bash
 kubectl get pods --show-labels
 ```
+
+## Exercise 21.6 — Extract data with JSONPath (8 min)
+
+**Your mission:** Save the image of every Pod labelled `env` (any value) to `answers/21-06-images.txt`, using JSONPath.
+
+**Pass when:** the file contains `nginx:1.27`, `redis:7` and `busybox:1.36`.
+
+**Check yourself:**
+
+```bash
+cat answers/21-06-images.txt
+```
+
+## Exercise 21.7 — Command and args (10 min)
+
+**Your mission:** Create a Pod named `counter` (image `busybox:1.36`) that prints `count-1`, `count-2` and `count-3` on separate lines and then keeps running.
+
+**Pass when:** `counter` is Ready and its logs show the three lines.
+
+**Check yourself:**
+
+```bash
+kubectl logs counter
+```
+
+## Exercise 21.8 — Look inside a running Pod (8 min)
+
+**Your mission:** Pod `vault` printed a token in its logs (`token=...`) and stores a code in the file `/data/code.txt`. Save the token line to `answers/21-08-token.txt` and the file content to `answers/21-08-code.txt`.
+
+**Pass when:** each file holds the value taken from the Pod.
+
+**Check yourself:**
+
+```bash
+cat answers/21-08-token.txt answers/21-08-code.txt
+```
+
+## Exercise 21.9 — Fix an image pull error (8 min)
+
+**Your mission:** Pod `shop` never starts. Find out why and fix it. It must run `nginx:1.27`.
+
+**Pass when:** `shop` is Ready with image `nginx:1.27`.
+
+**Check yourself:**
+
+```bash
+kubectl get pod shop
+```
+
+## Exercise 21.10 — Fix a crashing Pod (10 min)
+
+**Your mission:** Pod `worker` keeps restarting. Fix it so that it runs `sleep 3600` (same name, same image).
+
+**Pass when:** `worker` is Ready and its command is `["sleep","3600"]`.
+
+**Check yourself:**
+
+```bash
+kubectl get pod worker
+```
+
+## Exercise 21.11 — Chapter challenge (15 min)
+
+**Your mission:** Do all of the following in `cka-d21`. 1) Create Pod `api` with image `httpd:2.4`, label `tier=backend` and environment variable `MODE=live`. 2) Pod `broken-front` does not run: repair it with image `nginx:1.27`. 3) Every Pod labelled `tier=backend` must also carry `release=v1`. 4) Save the names of the `tier=backend` Pods to `answers/21-11-backend.txt`.
+
+**Pass when:** all four requirements hold at the same time.
+

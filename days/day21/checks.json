@@ -165,6 +165,188 @@
           ]
         }
       ]
+    },
+    {
+      "id": "21.6",
+      "title": "Extract data with JSONPath",
+      "checks": [
+        {
+          "type": "file",
+          "name": "21-06-images.txt",
+          "contains": [
+            "nginx:1.27",
+            "redis:7",
+            "busybox:1.36"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21.7",
+      "title": "Command and args",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "counter"
+        },
+        {
+          "type": "logs",
+          "kind": "pod",
+          "name": "counter",
+          "contains": [
+            "count-1",
+            "count-2",
+            "count-3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21.8",
+      "title": "Look inside a running Pod",
+      "checks": [
+        {
+          "type": "file",
+          "name": "21-08-token.txt",
+          "contains": [
+            "LOG-5521"
+          ]
+        },
+        {
+          "type": "file",
+          "name": "21-08-code.txt",
+          "contains": [
+            "K8S-7Q2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21.9",
+      "title": "Fix an image pull error",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "shop",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "image": "nginx:1.27"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "shop"
+        }
+      ]
+    },
+    {
+      "id": "21.10",
+      "title": "Fix a crashing Pod",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "worker"
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "worker",
+          "path": [
+            "spec",
+            "containers",
+            0,
+            "command"
+          ],
+          "equals": [
+            "sleep",
+            "3600"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21.11",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "api",
+          "expected": {
+            "metadata": {
+              "labels": {
+                "tier": "backend",
+                "release": "v1"
+              }
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "httpd:2.4",
+                  "env": [
+                    {
+                      "name": "MODE",
+                      "value": "live"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "api"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "broken-front",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "image": "nginx:1.27"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "broken-front"
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "db-backend",
+          "path": [
+            "metadata",
+            "labels",
+            "release"
+          ],
+          "equals": "v1"
+        },
+        {
+          "type": "file",
+          "name": "21-11-backend.txt",
+          "contains": [
+            "api",
+            "db-backend"
+          ]
+        }
+      ]
     }
   ]
 }

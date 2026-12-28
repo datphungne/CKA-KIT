@@ -57,3 +57,101 @@ exercises:
     solution: 'kubectl label pods -l env=prod audited=yes --overwrite
 
       '
+  '21.6':
+    docs:
+    - title: JSONPath support
+      url: https://kubernetes.io/docs/reference/kubectl/jsonpath/
+    hint: '`-l env` selects Pods that have the label. Loop with `{range .items[*]}...{end}`.'
+    automated: true
+    solution: 'kubectl get pods -l env -o jsonpath=''{range .items[*]}{.metadata.name}{" "}{.spec.containers[0].image}{"\n"}{end}''
+      > answers/21-06-images.txt
+
+      '
+  '21.7':
+    docs:
+    - title: Define a command and arguments
+      url: https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/
+    hint: 'Run a shell: `sh -c "..."`, and finish with `sleep`.'
+    automated: true
+    solution: 'kubectl run counter --image=busybox:1.36 --command -- sh -c ''for i in 1 2 3; do echo count-$i;
+      done; sleep 3600''
+
+      kubectl wait --for=condition=Ready pod/counter --timeout=120s
+
+      sleep 2
+
+      '
+  '21.8':
+    docs:
+    - title: Get a shell to a container
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/get-shell-running-container/
+    - title: kubectl logs
+      url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/
+    hint: '`kubectl logs` reads stdout; `kubectl exec ... -- cat` reads a file.'
+    automated: true
+    solution: 'kubectl wait --for=condition=Ready pod/vault --timeout=120s
+
+      sleep 2
+
+      kubectl logs vault | grep token= > answers/21-08-token.txt
+
+      kubectl exec vault -- cat /data/code.txt > answers/21-08-code.txt
+
+      '
+  '21.9':
+    docs:
+    - title: Images
+      url: https://kubernetes.io/docs/concepts/containers/images/
+    - title: Debug Pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+    hint: Read the Events. The image of a Pod can be changed in place.
+    automated: true
+    solution: 'kubectl set image pod/shop main=nginx:1.27
+
+      kubectl wait --for=condition=Ready pod/shop --timeout=120s
+
+      '
+  '21.10':
+    docs:
+    - title: Debug Pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+    - title: Pod lifecycle
+      url: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+    hint: 'Read `logs --previous`. A Pod command cannot be edited in place: export, change, `replace --force`.'
+    automated: true
+    solution: 'kubectl get pod worker -o yaml > /tmp/worker.yaml
+
+      python3 - <<''PY''
+
+      import yaml
+
+      p = yaml.safe_load(open("/tmp/worker.yaml"))
+
+      p["spec"]["containers"][0]["command"] = ["sleep", "3600"]
+
+      yaml.safe_dump(p, open("/tmp/worker.yaml", "w"))
+
+      PY
+
+      kubectl replace --force -f /tmp/worker.yaml
+
+      kubectl wait --for=condition=Ready pod/worker --timeout=120s
+
+      '
+  '21.11':
+    docs:
+    - title: kubectl quick reference
+      url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
+    hint: Every step is covered by an earlier lesson of this chapter.
+    automated: true
+    solution: 'kubectl run api --image=httpd:2.4 --labels=tier=backend --env=MODE=live
+
+      kubectl set image pod/broken-front main=nginx:1.27
+
+      kubectl label pods -l tier=backend release=v1 --overwrite
+
+      kubectl get pods -l tier=backend -o name > answers/21-11-backend.txt
+
+      kubectl wait --for=condition=Ready pod/api pod/broken-front --timeout=120s
+
+      '
