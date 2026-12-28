@@ -184,7 +184,15 @@
       "title": "Cluster: node, drain, etcd, kubeadm",
       "exerciseCount": 11,
       "manualCount": 0
+    },
+    {
+      "day": 29,
+      "kind": "chapter",
+      "chapter": 9,
+      "title": "Helm, Kustomize, CRD và Operator",
+      "exerciseCount": 13,
+      "manualCount": 0
     }
   ],
-  "totalExercises": 343
+  "totalExercises": 356
 }

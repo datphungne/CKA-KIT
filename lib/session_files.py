@@ -18,6 +18,7 @@ _prepare_lock = threading.Lock()
 STARTER_ASSETS = {
     6: ('charts/mini-web', 'materials/kustomize'),
     20: ('charts/mini-web', 'charts/training-operator', 'materials/kustomize/base'),
+    29: ('charts/mini-web', 'charts/training-operator', 'materials/kustomize/base'),
 }
 
 

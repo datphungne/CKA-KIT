@@ -1,0 +1,319 @@
+{
+  "namespace": "cka-d29",
+  "tasks": [
+    {
+      "id": "29.1",
+      "title": "Install a chart",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Secret",
+          "name": "sh.helm.release.v1.site.v1",
+          "path": [
+            "type"
+          ],
+          "equals": "helm.sh/release.v1"
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "mini-web"
+        }
+      ]
+    },
+    {
+      "id": "29.2",
+      "title": "Upgrade with new values",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Secret",
+          "name": "sh.helm.release.v1.site.v2",
+          "path": [
+            "type"
+          ],
+          "equals": "helm.sh/release.v1"
+        },
+        {
+          "type": "file",
+          "name": "29-02-values.txt",
+          "contains": [
+            "replicaCount: 3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "29.3",
+      "title": "Roll a release back",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Secret",
+          "name": "sh.helm.release.v1.site.v3",
+          "path": [
+            "type"
+          ],
+          "equals": "helm.sh/release.v1"
+        },
+        {
+          "type": "file",
+          "name": "29-03-manifest.yaml",
+          "contains": [
+            "replicas: 1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "29.4",
+      "title": "Read the release history",
+      "checks": [
+        {
+          "type": "file",
+          "name": "29-04-history.txt",
+          "contains": [
+            "REVISION"
+          ],
+          "words": [
+            "superseded",
+            "deployed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "29.5",
+      "title": "Render without installing",
+      "checks": [
+        {
+          "type": "file",
+          "name": "29-05-rendered.yaml",
+          "contains": [
+            "kind: Deployment",
+            "nginx:1.26"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "29.6",
+      "title": "Your own Kustomize overlay",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "prod-overlay-web",
+          "path": [
+            "spec",
+            "replicas"
+          ],
+          "equals": 2
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "prod-overlay-web"
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "prod-overlay-web",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "29.7",
+      "title": "Generate and patch with Kustomize",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "ConfigMap",
+          "name": "app-settings",
+          "path": [
+            "data",
+            "color"
+          ],
+          "equals": "green"
+        },
+        {
+          "type": "field",
+          "kind": "ConfigMap",
+          "name": "app-settings",
+          "path": [
+            "metadata",
+            "labels",
+            "team"
+          ],
+          "equals": "web"
+        }
+      ]
+    },
+    {
+      "id": "29.8",
+      "title": "Define your own resource type",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "CustomResourceDefinition",
+          "name": "backups.ch9.cka.io",
+          "expected": {
+            "spec": {
+              "group": "ch9.cka.io",
+              "scope": "Namespaced",
+              "names": {
+                "kind": "Backup"
+              }
+            }
+          }
+        },
+        {
+          "type": "field",
+          "kind": "backups.ch9.cka.io",
+          "name": "nightly",
+          "path": [
+            "spec",
+            "keep"
+          ],
+          "equals": 7
+        },
+        {
+          "type": "field",
+          "kind": "backups.ch9.cka.io",
+          "name": "nightly",
+          "path": [
+            "spec",
+            "schedule"
+          ],
+          "equals": "0 2 * * *"
+        }
+      ]
+    },
+    {
+      "id": "29.9",
+      "title": "Explore a custom API",
+      "checks": [
+        {
+          "type": "file",
+          "name": "29-09-explain.txt",
+          "contains": [
+            "schedule",
+            "keep",
+            "ch9.cka.io"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "29.10",
+      "title": "Install an operator",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Secret",
+          "name": "sh.helm.release.v1.ops.v1",
+          "path": [
+            "type"
+          ],
+          "equals": "helm.sh/release.v1"
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "web-operator"
+        },
+        {
+          "type": "resource",
+          "kind": "CustomResourceDefinition",
+          "name": "webapps.training.cka.io",
+          "expected": {
+            "spec": {
+              "group": "training.cka.io"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "29.11",
+      "title": "Let the operator work",
+      "checks": [
+        {
+          "type": "operator_child",
+          "name": "shop",
+          "replicas": 2
+        }
+      ]
+    },
+    {
+      "id": "29.12",
+      "title": "Runtime and network plugins",
+      "checks": [
+        {
+          "type": "file",
+          "name": "29-12-cri.txt",
+          "contains": [
+            "containerd://"
+          ]
+        },
+        {
+          "type": "file",
+          "name": "29-12-cni.txt",
+          "contains": [
+            ".conflist",
+            "calico"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "29.13",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "operator_child",
+          "name": "blog",
+          "replicas": 1
+        },
+        {
+          "type": "field",
+          "kind": "backups.ch9.cka.io",
+          "name": "weekly",
+          "path": [
+            "spec",
+            "keep"
+          ],
+          "equals": 4
+        },
+        {
+          "type": "field",
+          "kind": "Deployment",
+          "name": "mini-web",
+          "path": [
+            "spec",
+            "replicas"
+          ],
+          "equals": 2
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "mini-web"
+        }
+      ]
+    }
+  ]
+}

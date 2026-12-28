@@ -210,3 +210,8 @@ def test_auth_check_can_ask_about_a_user():
         return True, 'yes'
     assert not check_task({'checks': [{'type': 'auth', 'user': 'dev', 'verb': 'list', 'resource': 'pods', 'allowed': True}]}, 'cka-d27', run)
     assert seen[0][-2:] == ('--as', 'dev')
+
+
+def test_chapter_nine_workspace_ships_its_charts():
+    from session_files import STARTER_ASSETS
+    assert STARTER_ASSETS[29] == ('charts/mini-web', 'charts/training-operator', 'materials/kustomize/base')
