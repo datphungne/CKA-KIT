@@ -81,6 +81,7 @@ cleanup_cluster_scope() {
         # Day 20 shares this CRD: keep it while another namespace still has WebApps.
         kubectl get webapps.training.cka.io -A --no-headers 2>/dev/null | grep -qv '^cka-d29 ' \
           || kubectl delete crd webapps.training.cka.io --ignore-not-found ;;
+    30) node_exec cka-14d-worker rm -f /etc/kubernetes/manifests/ch10-web.yaml ;;
     20) kubectl delete crd backups.cka.io webapps.training.cka.io --ignore-not-found ;;
   esac
 }

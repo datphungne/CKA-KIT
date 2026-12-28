@@ -1,0 +1,176 @@
+exercises:
+  '30.1':
+    docs:
+    - title: Debug running pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+    hint: The log says exactly what is missing.
+    automated: true
+    solution: 'kubectl set env deployment/crasher MODE=prod
+
+      kubectl rollout status deployment/crasher --timeout=180s
+
+      '
+  '30.2':
+    docs:
+    - title: Debug pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+    hint: Read the Events.
+    automated: true
+    solution: 'kubectl set image deployment/typo nginx=nginx:1.27
+
+      kubectl rollout status deployment/typo --timeout=180s
+
+      '
+  '30.3':
+    docs:
+    - title: Debug running pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+    hint: 'The current container may have printed nothing yet: ask for the previous one.'
+    automated: true
+    solution: 'for i in $(seq 1 60); do n=$(kubectl get pod flaky -o jsonpath=''{.status.containerStatuses[0].restartCount}'');
+      [ "${n:-0}" -ge 1 ] && break; sleep 3; done
+
+      kubectl logs flaky --previous | grep -o "K8S-[0-9]*" > answers/30-03-code.txt
+
+      '
+  '30.4':
+    docs:
+    - title: Debug pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+    hint: 'The scheduler explains itself in Events. Resource requests of a Pod cannot be edited: recreate
+      it.'
+    automated: true
+    solution: 'kubectl delete pod hungry --grace-period=1
+
+      kubectl run hungry --image=nginx:1.27 --overrides=''{"spec":{"containers":[{"name":"hungry","image":"nginx:1.27","resources":{"requests":{"cpu":"100m"}}}]}}''
+
+      kubectl wait --for=condition=Ready pod/hungry --timeout=180s
+
+      '
+  '30.5':
+    docs:
+    - title: Debug services
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+    hint: Compare the Service selector with the Pod labels.
+    automated: true
+    solution: 'kubectl patch service shop -p ''{"spec":{"selector":{"app":"shop"}}}''
+
+      sleep 3
+
+      '
+  '30.6':
+    docs:
+    - title: Probes
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+    hint: The Events show which request fails.
+    automated: true
+    solution: 'kubectl patch deployment api --type=json -p ''[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/port","value":80}]''
+
+      kubectl rollout status deployment/api --timeout=180s
+
+      '
+  '30.7':
+    docs:
+    - title: Debug pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+    hint: A volume cannot be mounted. Read which object is missing.
+    automated: true
+    solution: 'kubectl create configmap app-conf --from-literal=mode=safe
+
+      kubectl wait --for=condition=Ready pod/needs-config --timeout=240s
+
+      '
+  '30.8':
+    docs:
+    - title: Debug running pods
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+    hint: 'Name the container with `-c`. A container command cannot be edited: recreate the Pod.'
+    automated: true
+    solution: "kubectl delete pod duo --grace-period=1\ncat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: duo\nspec:\n  nodeSelector: {kubernetes.io/hostname: cka-14d-worker}\n\
+      \  containers:\n  - name: web\n    image: nginx:1.27\n  - name: helper\n    image: busybox:1.36\n\
+      \    command: [\"sleep\", \"3600\"]\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready\
+      \ pod/duo --timeout=180s\n"
+  '30.9':
+    docs:
+    - title: Debug DNS resolution
+      url: https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/
+    hint: Compare `resolv.conf` with the one in `client`. Look at `dnsPolicy`.
+    automated: true
+    solution: 'kubectl delete pod lost --grace-period=1
+
+      kubectl run lost --image=busybox:1.36 --overrides=''{"spec":{"nodeSelector":{"kubernetes.io/hostname":"cka-14d-worker"}}}''
+      -- sleep 3600
+
+      kubectl wait --for=condition=Ready pod/lost --timeout=180s
+
+      '
+  '30.10':
+    docs:
+    - title: Network policies
+      url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    hint: 'Policies only add up: write a second policy that allows the traffic.'
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\n\
+      metadata:\n  name: allow-client\nspec:\n  podSelector:\n    matchLabels: {app: vault}\n  ingress:\n\
+      \  - from:\n    - podSelector:\n        matchLabels: {run: client}\n    ports:\n    - {port: 80}\n\
+      EOF\nkubectl apply -f /tmp/answer.yaml\nsleep 3\n"
+  '30.11':
+    docs:
+    - title: Static Pods
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
+    - title: Debug nodes
+      url: https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/
+    hint: Editing the mirror Pod does nothing. The file is in `/etc/kubernetes/manifests/`.
+    automated: true
+    solution: 'out=$(kubectl debug node/cka-14d-worker --profile=sysadmin --image=busybox:1.36 -- chroot
+      /host sed -i s/nginx:1.27-broken/nginx:1.27/ /etc/kubernetes/manifests/ch10-web.yaml 2>&1)
+
+      p=$(echo "$out" | grep -o ''node-debugger-[a-z0-9-]*'' | head -1)
+
+      kubectl wait --for=jsonpath=''{.status.phase}''=Succeeded pod/$p --timeout=120s
+
+      kubectl delete pod $p --wait=false
+
+      for i in $(seq 1 60); do kubectl wait --for=condition=Ready pod/ch10-web-cka-14d-worker --timeout=5s
+      2>/dev/null && break; sleep 3; done
+
+      '
+  '30.12':
+    docs:
+    - title: Debug clusters
+      url: https://kubernetes.io/docs/tasks/debug/debug-cluster/
+    hint: Look at the node status.
+    automated: true
+    solution: 'kubectl uncordon cka-14d-worker2
+
+      kubectl wait --for=condition=Ready pod/pinned --timeout=180s
+
+      '
+  '30.13':
+    docs:
+    - title: Resource metrics pipeline
+      url: https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/
+    hint: '`kubectl top` can sort by CPU.'
+    automated: true
+    solution: 'for i in $(seq 1 60); do n=$(kubectl top pods -l group=batch --no-headers 2>/dev/null |
+      wc -l); [ "$n" -ge 3 ] && break; sleep 3; done
+
+      kubectl top pods -l group=batch --sort-by=cpu --no-headers | head -1 | awk ''{print $1}'' > answers/30-13-top.txt
+
+      '
+  '30.14':
+    docs:
+    - title: Debug applications
+      url: https://kubernetes.io/docs/tasks/debug/debug-application/
+    hint: Work from the Pods up to the Service.
+    automated: true
+    solution: 'kubectl set image deployment/checkout nginx=nginx:1.27
+
+      kubectl rollout status deployment/checkout --timeout=180s
+
+      kubectl patch service checkout --type=json -p ''[{"op":"replace","path":"/spec/ports/0/targetPort","value":80}]''
+
+      sleep 3
+
+      '

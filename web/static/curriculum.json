@@ -192,7 +192,15 @@
       "title": "Helm, Kustomize, CRD và Operator",
       "exerciseCount": 13,
       "manualCount": 0
+    },
+    {
+      "day": 30,
+      "kind": "chapter",
+      "chapter": 10,
+      "title": "Troubleshooting",
+      "exerciseCount": 14,
+      "manualCount": 0
     }
   ],
-  "totalExercises": 356
+  "totalExercises": 370
 }

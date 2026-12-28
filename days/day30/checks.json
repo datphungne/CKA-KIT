@@ -1,0 +1,356 @@
+{
+  "namespace": "cka-d30",
+  "tasks": [
+    {
+      "id": "30.1",
+      "title": "The app keeps crashing",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "crasher"
+        }
+      ]
+    },
+    {
+      "id": "30.2",
+      "title": "The image never arrives",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "typo"
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "typo",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "30.3",
+      "title": "Read the log of a dead container",
+      "checks": [
+        {
+          "type": "file",
+          "name": "30-03-code.txt",
+          "words": [
+            "K8S-7391"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "30.4",
+      "title": "Stuck in Pending",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "hungry"
+        }
+      ]
+    },
+    {
+      "id": "30.5",
+      "title": "The Service answers nothing",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "shop",
+          "path": [
+            "spec",
+            "selector",
+            "app"
+          ],
+          "equals": "shop"
+        },
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://shop"
+          ],
+          "contains": "Welcome to nginx"
+        }
+      ]
+    },
+    {
+      "id": "30.6",
+      "title": "Running but never Ready",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "api"
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "api",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "readinessProbe": {
+                        "httpGet": {
+                          "port": 80
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "30.7",
+      "title": "Stuck in ContainerCreating",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "needs-config"
+        },
+        {
+          "type": "field",
+          "kind": "ConfigMap",
+          "name": "app-conf",
+          "path": [
+            "data",
+            "mode"
+          ],
+          "equals": "safe"
+        }
+      ]
+    },
+    {
+      "id": "30.8",
+      "title": "One of two containers fails",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "duo"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "duo",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "name": "web"
+                },
+                {
+                  "name": "helper"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "30.9",
+      "title": "Names do not resolve",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "lost"
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "lost",
+          "path": [
+            "spec",
+            "dnsPolicy"
+          ],
+          "equals": "ClusterFirst"
+        },
+        {
+          "type": "exec",
+          "pod": "lost",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://echo"
+          ],
+          "contains": "Welcome to nginx"
+        }
+      ]
+    },
+    {
+      "id": "30.10",
+      "title": "A policy blocks the traffic",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "NetworkPolicy",
+          "name": "lockdown",
+          "path": [
+            "metadata",
+            "name"
+          ],
+          "equals": "lockdown"
+        },
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://vault"
+          ],
+          "contains": "Welcome to nginx"
+        }
+      ]
+    },
+    {
+      "id": "30.11",
+      "title": "A broken static Pod",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "ch10-web-cka-14d-worker"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "ch10-web-cka-14d-worker",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "image": "nginx:1.27"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "30.12",
+      "title": "A node refuses work",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "pinned"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "pinned",
+          "expected": {
+            "spec": {
+              "nodeSelector": {
+                "kubernetes.io/hostname": "cka-14d-worker2"
+              }
+            }
+          }
+        },
+        {
+          "type": "missing_field",
+          "kind": "Node",
+          "name": "cka-14d-worker2",
+          "path": [
+            "spec",
+            "unschedulable"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "30.13",
+      "title": "Find the greedy Pod",
+      "checks": [
+        {
+          "type": "file",
+          "name": "30-13-top.txt",
+          "contains": [
+            "batch-b"
+          ],
+          "excludes": [
+            "batch-a",
+            "batch-c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "30.14",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "checkout"
+        },
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "checkout",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "image": "nginx:1.27"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "exec",
+          "pod": "client",
+          "args": [
+            "wget",
+            "-T",
+            "3",
+            "-qO-",
+            "http://checkout"
+          ],
+          "contains": "Welcome to nginx"
+        }
+      ]
+    }
+  ]
+}
