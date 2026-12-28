@@ -65,6 +65,12 @@ cleanup_cluster_scope() {
         kubectl delete priorityclass ch4-critical --ignore-not-found
         kubectl label node cka-14d-worker ch4-disk- >/dev/null 2>&1 || true
         kubectl taint node cka-14d-worker2 ch4-team- >/dev/null 2>&1 || true ;;
+    26) kubectl delete pv ch6-pv ch6-released ch6-fix-pv ch6-final --ignore-not-found --wait=false
+        kubectl get pv -o jsonpath='{range .items[?(@.spec.storageClassName=="ch6-retain")]}{.metadata.name}{"\n"}{end}' \
+          | while read -r pv; do [[ -z "$pv" ]] || kubectl delete pv "$pv" --ignore-not-found --wait=false; done
+        kubectl delete storageclass ch6-retain --ignore-not-found
+        node_exec cka-14d-worker rm -rf /opt/cka-ch6
+        node_exec cka-14d-worker2 rm -rf /opt/cka-ch6 ;;
     20) kubectl delete crd backups.cka.io webapps.training.cka.io --ignore-not-found ;;
   esac
 }

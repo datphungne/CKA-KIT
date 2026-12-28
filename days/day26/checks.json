@@ -1,0 +1,355 @@
+{
+  "namespace": "cka-d26",
+  "tasks": [
+    {
+      "id": "26.1",
+      "title": "Offer and claim a volume",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "PersistentVolume",
+          "name": "ch6-pv",
+          "path": [
+            "spec",
+            "persistentVolumeReclaimPolicy"
+          ],
+          "equals": "Retain"
+        },
+        {
+          "type": "ready",
+          "kind": "PersistentVolumeClaim",
+          "name": "data-claim"
+        },
+        {
+          "type": "field",
+          "kind": "PersistentVolumeClaim",
+          "name": "data-claim",
+          "path": [
+            "spec",
+            "volumeName"
+          ],
+          "equals": "ch6-pv"
+        }
+      ]
+    },
+    {
+      "id": "26.2",
+      "title": "Data outlives the Pod",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "reader"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "reader",
+          "expected": {
+            "spec": {
+              "volumes": [
+                {
+                  "persistentVolumeClaim": {
+                    "claimName": "data-claim"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "exec",
+          "pod": "reader",
+          "args": [
+            "cat",
+            "/data/proof.txt"
+          ],
+          "equals": "hello-ch6"
+        }
+      ]
+    },
+    {
+      "id": "26.3",
+      "title": "Volumes on demand",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "dyn-user"
+        },
+        {
+          "type": "claim_provisioning",
+          "name": "dyn-claim",
+          "class": "standard",
+          "reclaim": "Delete"
+        }
+      ]
+    },
+    {
+      "id": "26.4",
+      "title": "Waiting for the first consumer",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "PersistentVolumeClaim",
+          "name": "waiting-claim"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "first-consumer"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "first-consumer",
+          "expected": {
+            "spec": {
+              "volumes": [
+                {
+                  "persistentVolumeClaim": {
+                    "claimName": "waiting-claim"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "26.5",
+      "title": "Write your own StorageClass",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "StorageClass",
+          "name": "ch6-retain",
+          "path": [
+            "reclaimPolicy"
+          ],
+          "equals": "Retain"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "keeper"
+        },
+        {
+          "type": "claim_provisioning",
+          "name": "keep-claim",
+          "class": "ch6-retain",
+          "reclaim": "Retain"
+        }
+      ]
+    },
+    {
+      "id": "26.6",
+      "title": "Reuse a released volume",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "PersistentVolumeClaim",
+          "name": "reused-claim"
+        },
+        {
+          "type": "field",
+          "kind": "PersistentVolumeClaim",
+          "name": "reused-claim",
+          "path": [
+            "spec",
+            "volumeName"
+          ],
+          "equals": "ch6-released"
+        }
+      ]
+    },
+    {
+      "id": "26.7",
+      "title": "Debug a Pending claim",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "PersistentVolumeClaim",
+          "name": "broken-claim"
+        },
+        {
+          "type": "field",
+          "kind": "PersistentVolumeClaim",
+          "name": "broken-claim",
+          "path": [
+            "spec",
+            "volumeName"
+          ],
+          "equals": "ch6-fix-pv"
+        }
+      ]
+    },
+    {
+      "id": "26.8",
+      "title": "Project several sources into one folder",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "bundle"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "bundle",
+          "expected": {
+            "spec": {
+              "volumes": [
+                {
+                  "projected": {
+                    "sources": [
+                      {
+                        "configMap": {
+                          "name": "bundle-config"
+                        }
+                      },
+                      {
+                        "secret": {
+                          "name": "bundle-secret"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "exec",
+          "pod": "bundle",
+          "args": [
+            "cat",
+            "/bundle/mode"
+          ],
+          "equals": "fast"
+        },
+        {
+          "type": "exec",
+          "pod": "bundle",
+          "args": [
+            "cat",
+            "/bundle/token"
+          ],
+          "equals": "t0k"
+        },
+        {
+          "type": "exec",
+          "pod": "bundle",
+          "args": [
+            "cat",
+            "/bundle/podname"
+          ],
+          "equals": "bundle"
+        }
+      ]
+    },
+    {
+      "id": "26.9",
+      "title": "StatefulSet with a volume per Pod",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Service",
+          "name": "db",
+          "path": [
+            "spec",
+            "clusterIP"
+          ],
+          "equals": "None"
+        },
+        {
+          "type": "ready",
+          "kind": "StatefulSet",
+          "name": "db"
+        },
+        {
+          "type": "field",
+          "kind": "StatefulSet",
+          "name": "db",
+          "path": [
+            "spec",
+            "serviceName"
+          ],
+          "equals": "db"
+        },
+        {
+          "type": "ready",
+          "kind": "PersistentVolumeClaim",
+          "name": "data-db-0"
+        },
+        {
+          "type": "ready",
+          "kind": "PersistentVolumeClaim",
+          "name": "data-db-1"
+        }
+      ]
+    },
+    {
+      "id": "26.10",
+      "title": "Stable identity after deletion",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "StatefulSet",
+          "name": "db"
+        },
+        {
+          "type": "exec",
+          "pod": "db-0",
+          "args": [
+            "cat",
+            "/data/id"
+          ],
+          "equals": "db-0-data"
+        }
+      ]
+    },
+    {
+      "id": "26.11",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "PersistentVolume",
+          "name": "ch6-final",
+          "path": [
+            "spec",
+            "persistentVolumeReclaimPolicy"
+          ],
+          "equals": "Retain"
+        },
+        {
+          "type": "field",
+          "kind": "PersistentVolumeClaim",
+          "name": "final-claim",
+          "path": [
+            "spec",
+            "volumeName"
+          ],
+          "equals": "ch6-final"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "final-writer"
+        },
+        {
+          "type": "exec",
+          "pod": "final-writer",
+          "args": [
+            "cat",
+            "/data/result"
+          ],
+          "equals": "done"
+        }
+      ]
+    }
+  ]
+}

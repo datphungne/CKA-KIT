@@ -1,0 +1,150 @@
+exercises:
+  '26.1':
+    docs:
+    - title: Persistent volumes
+      url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+    hint: Capacity, access mode and class must all be compatible.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name:\
+      \ ch6-pv\nspec:\n  capacity: {storage: 200Mi}\n  accessModes: [ReadWriteOnce]\n  persistentVolumeReclaimPolicy:\
+      \ Retain\n  storageClassName: manual\n  hostPath: {path: /opt/cka-ch6/ch6-pv}\n---\napiVersion:\
+      \ v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: data-claim\nspec:\n  accessModes: [ReadWriteOnce]\n\
+      \  storageClassName: manual\n  resources:\n    requests: {storage: 200Mi}\nEOF\nkubectl apply -f\
+      \ /tmp/answer.yaml\nkubectl wait --for=jsonpath='{.status.phase}'=Bound pvc/data-claim --timeout=120s\n"
+  '26.2':
+    docs:
+    - title: Using claims as volumes
+      url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#claims-as-volumes
+    hint: Use `spec.nodeName` so both Pods land on the same node (the volume is a hostPath).
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: writer\n\
+      spec:\n  nodeName: cka-14d-worker\n  containers:\n  - name: main\n    image: busybox:1.36\n    command:\
+      \ [\"sh\", \"-c\", \"sleep 3600\"]\n    volumeMounts:\n    - {name: data, mountPath: /data}\n  volumes:\n\
+      \  - name: data\n    persistentVolumeClaim:\n      claimName: data-claim\nEOF\nkubectl apply -f\
+      \ /tmp/answer.yaml\nkubectl wait --for=condition=Ready pod/writer --timeout=180s\nkubectl exec writer\
+      \ -- sh -c \"echo hello-ch6 > /data/proof.txt\"\nkubectl delete pod writer --grace-period=1\ncat\
+      \ > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: reader\nspec:\n  nodeName:\
+      \ cka-14d-worker\n  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"sh\",\
+      \ \"-c\", \"sleep 3600\"]\n    volumeMounts:\n    - {name: data, mountPath: /data}\n  volumes:\n\
+      \  - name: data\n    persistentVolumeClaim:\n      claimName: data-claim\nEOF\nkubectl apply -f\
+      \ /tmp/answer.yaml\nkubectl wait --for=condition=Ready pod/reader --timeout=180s\n"
+  '26.3':
+    docs:
+    - title: Dynamic provisioning
+      url: https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/
+    hint: No PV to write yourself. With this class the claim binds only once a Pod uses it.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n\
+      \  name: dyn-claim\nspec:\n  accessModes: [ReadWriteOnce]\n  storageClassName: standard\n  resources:\n\
+      \    requests: {storage: 100Mi}\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: dyn-user\nspec:\n\
+      \  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"sleep 3600\"\
+      ]\n    volumeMounts:\n    - {name: data, mountPath: /data}\n  volumes:\n  - name: data\n    persistentVolumeClaim:\n\
+      \      claimName: dyn-claim\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready\
+      \ pod/dyn-user --timeout=180s\n"
+  '26.4':
+    docs:
+    - title: Volume binding mode
+      url: https://kubernetes.io/docs/concepts/storage/storage-classes/#volume-binding-mode
+    hint: Read the Events of the claim; it is not broken.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: first-consumer\n\
+      spec:\n  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"\
+      sleep 3600\"]\n    volumeMounts:\n    - {name: data, mountPath: /data}\n  volumes:\n  - name: data\n\
+      \    persistentVolumeClaim:\n      claimName: waiting-claim\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl wait --for=condition=Ready pod/first-consumer --timeout=180s\n"
+  '26.5':
+    docs:
+    - title: Storage classes
+      url: https://kubernetes.io/docs/concepts/storage/storage-classes/
+    hint: Start from `kubectl get sc standard -o yaml`.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n\
+      \  name: ch6-retain\nprovisioner: rancher.io/local-path\nreclaimPolicy: Retain\nvolumeBindingMode:\
+      \ WaitForFirstConsumer\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: keep-claim\n\
+      spec:\n  accessModes: [ReadWriteOnce]\n  storageClassName: ch6-retain\n  resources:\n    requests:\
+      \ {storage: 50Mi}\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: keeper\nspec:\n  containers:\n\
+      \  - name: main\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"sleep 3600\"]\n    volumeMounts:\n\
+      \    - {name: data, mountPath: /data}\n  volumes:\n  - name: data\n    persistentVolumeClaim:\n\
+      \      claimName: keep-claim\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready\
+      \ pod/keeper --timeout=180s\n"
+  '26.6':
+    docs:
+    - title: Retain
+      url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#retain
+    hint: A Released PV still remembers its old claim in `spec.claimRef`.
+    automated: true
+    solution: "kubectl patch pv ch6-released --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"\
+      }]'\ncat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name:\
+      \ reused-claim\nspec:\n  accessModes: [ReadWriteOnce]\n  storageClassName: reuse\n  resources:\n\
+      \    requests: {storage: 100Mi}\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait --for=jsonpath='{.status.phase}'=Bound\
+      \ pvc/reused-claim --timeout=120s\n"
+  '26.7':
+    docs:
+    - title: Persistent volumes
+      url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+    hint: 'Compare size, class and access mode. A claim spec cannot be edited: recreate it.'
+    automated: true
+    solution: "kubectl delete pvc broken-claim\ncat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind:\
+      \ PersistentVolumeClaim\nmetadata:\n  name: broken-claim\nspec:\n  accessModes: [ReadWriteOnce]\n\
+      \  storageClassName: manual-fix\n  resources:\n    requests: {storage: 100Mi}\nEOF\nkubectl apply\
+      \ -f /tmp/answer.yaml\nkubectl wait --for=jsonpath='{.status.phase}'=Bound pvc/broken-claim --timeout=120s\n"
+  '26.8':
+    docs:
+    - title: Projected volumes
+      url: https://kubernetes.io/docs/concepts/storage/projected-volumes/
+    hint: A `projected` volume takes a list of `sources`; the Pod name comes from the downward API.
+    automated: true
+    solution: "kubectl create configmap bundle-config --from-literal=mode=fast\nkubectl create secret\
+      \ generic bundle-secret --from-literal=token=t0k\ncat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: bundle\nspec:\n  containers:\n  - name: main\n    image: busybox:1.36\n\
+      \    command: [\"sleep\", \"3600\"]\n    volumeMounts:\n    - {name: all, mountPath: /bundle, readOnly:\
+      \ true}\n  volumes:\n  - name: all\n    projected:\n      sources:\n      - configMap: {name: bundle-config}\n\
+      \      - secret: {name: bundle-secret}\n      - downwardAPI:\n          items:\n          - {path:\
+      \ podname, fieldRef: {fieldPath: metadata.name}}\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl\
+      \ wait --for=condition=Ready pod/bundle --timeout=180s\n"
+  '26.9':
+    docs:
+    - title: StatefulSets
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+    hint: Claims are named `<template>-<statefulset>-<ordinal>`.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Service\nmetadata:\n  name: db\n\
+      spec:\n  clusterIP: None\n  selector: {app: db}\n  ports:\n  - {port: 5432}\n---\napiVersion: apps/v1\n\
+      kind: StatefulSet\nmetadata:\n  name: db\nspec:\n  serviceName: db\n  replicas: 2\n  selector:\n\
+      \    matchLabels: {app: db}\n  template:\n    metadata:\n      labels: {app: db}\n    spec:\n  \
+      \    terminationGracePeriodSeconds: 1\n      containers:\n      - name: main\n        image: busybox:1.36\n\
+      \        command: [\"sleep\", \"3600\"]\n        volumeMounts:\n        - {name: data, mountPath:\
+      \ /data}\n  volumeClaimTemplates:\n  - metadata:\n      name: data\n    spec:\n      accessModes:\
+      \ [ReadWriteOnce]\n      resources:\n        requests: {storage: 50Mi}\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl rollout status statefulset/db --timeout=180s\n"
+  '26.10':
+    docs:
+    - title: Stable storage
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#stable-storage
+    hint: The StatefulSet recreates the same name and re-attaches the same claim.
+    automated: true
+    solution: 'kubectl exec db-0 -- sh -c "echo db-0-data > /data/id"
+
+      kubectl delete pod db-0
+
+      sleep 3
+
+      kubectl wait --for=condition=Ready pod/db-0 --timeout=180s
+
+      '
+  '26.11':
+    docs:
+    - title: Persistent volumes
+      url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+    hint: Every step is covered by an earlier lesson of this chapter.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name:\
+      \ ch6-final\nspec:\n  capacity: {storage: 150Mi}\n  accessModes: [ReadWriteOnce]\n  persistentVolumeReclaimPolicy:\
+      \ Retain\n  storageClassName: final\n  hostPath: {path: /opt/cka-ch6/ch6-final}\n---\napiVersion:\
+      \ v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: final-claim\nspec:\n  accessModes: [ReadWriteOnce]\n\
+      \  storageClassName: final\n  resources:\n    requests: {storage: 150Mi}\n---\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: final-writer\nspec:\n  nodeName: cka-14d-worker\n  containers:\n \
+      \ - name: main\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"echo done > /data/result;\
+      \ sleep 3600\"]\n    volumeMounts:\n    - {name: data, mountPath: /data}\n  volumes:\n  - name:\
+      \ data\n    persistentVolumeClaim:\n      claimName: final-claim\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl wait --for=condition=Ready pod/final-writer --timeout=180s\nsleep 2\n"
