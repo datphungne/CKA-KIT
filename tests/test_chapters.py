@@ -201,3 +201,12 @@ def test_check_may_look_in_a_companion_namespace():
     assert seen == ['cka-d24-quota']
     with pytest.raises(ValueError):
         check_task({'checks': [{'type': 'ready', 'kind': 'Pod', 'name': 'p', 'namespace': 'kube-system'}]}, 'cka-d24', run)
+
+
+def test_auth_check_can_ask_about_a_user():
+    seen = []
+    def run(*args):
+        seen.append(args)
+        return True, 'yes'
+    assert not check_task({'checks': [{'type': 'auth', 'user': 'dev', 'verb': 'list', 'resource': 'pods', 'allowed': True}]}, 'cka-d27', run)
+    assert seen[0][-2:] == ('--as', 'dev')

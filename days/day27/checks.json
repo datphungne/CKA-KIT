@@ -1,0 +1,448 @@
+{
+  "namespace": "cka-d27",
+  "tasks": [
+    {
+      "id": "27.1",
+      "title": "An identity for your app",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "ServiceAccount",
+          "name": "app-sa",
+          "path": [
+            "metadata",
+            "name"
+          ],
+          "equals": "app-sa"
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "sa-pod",
+          "path": [
+            "spec",
+            "serviceAccountName"
+          ],
+          "equals": "app-sa"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "sa-pod"
+        }
+      ]
+    },
+    {
+      "id": "27.2",
+      "title": "Grant read access with a Role",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Role",
+          "name": "pod-reader",
+          "path": [
+            "metadata",
+            "name"
+          ],
+          "equals": "pod-reader"
+        },
+        {
+          "type": "field",
+          "kind": "RoleBinding",
+          "name": "viewer-binding",
+          "path": [
+            "roleRef",
+            "name"
+          ],
+          "equals": "pod-reader"
+        },
+        {
+          "type": "auth",
+          "sa": "viewer",
+          "verb": "get",
+          "resource": "pods",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "viewer",
+          "verb": "list",
+          "resource": "pods",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "viewer",
+          "verb": "watch",
+          "resource": "pods",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "viewer",
+          "verb": "delete",
+          "resource": "pods",
+          "allowed": false
+        },
+        {
+          "type": "auth",
+          "sa": "viewer",
+          "verb": "list",
+          "resource": "secrets",
+          "allowed": false
+        }
+      ]
+    },
+    {
+      "id": "27.3",
+      "title": "Check permissions",
+      "checks": [
+        {
+          "type": "file",
+          "name": "27-03-delete.txt",
+          "words": [
+            "no"
+          ],
+          "excludes": [
+            "yes"
+          ]
+        },
+        {
+          "type": "file",
+          "name": "27-03-list.txt",
+          "words": [
+            "yes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "27.4",
+      "title": "Permissions on other API groups",
+      "checks": [
+        {
+          "type": "auth",
+          "sa": "deployer",
+          "verb": "create",
+          "resource": "deployments.apps",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "deployer",
+          "verb": "update",
+          "resource": "deployments.apps",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "deployer",
+          "verb": "list",
+          "resource": "deployments.apps",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "deployer",
+          "verb": "delete",
+          "resource": "deployments.apps",
+          "allowed": false
+        },
+        {
+          "type": "auth",
+          "sa": "deployer",
+          "verb": "create",
+          "resource": "pods",
+          "allowed": false
+        }
+      ]
+    },
+    {
+      "id": "27.5",
+      "title": "Cluster-wide permissions",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "ClusterRole",
+          "name": "ch7-node-viewer",
+          "path": [
+            "metadata",
+            "name"
+          ],
+          "equals": "ch7-node-viewer"
+        },
+        {
+          "type": "field",
+          "kind": "ClusterRoleBinding",
+          "name": "ch7-node-viewer",
+          "path": [
+            "roleRef",
+            "name"
+          ],
+          "equals": "ch7-node-viewer"
+        },
+        {
+          "type": "auth",
+          "sa": "auditor",
+          "verb": "list",
+          "resource": "nodes",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "auditor",
+          "verb": "get",
+          "resource": "nodes",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "auditor",
+          "verb": "delete",
+          "resource": "nodes",
+          "allowed": false
+        }
+      ]
+    },
+    {
+      "id": "27.6",
+      "title": "Reuse a ClusterRole in one namespace",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "RoleBinding",
+          "name": "reader-view",
+          "path": [
+            "roleRef",
+            "kind"
+          ],
+          "equals": "ClusterRole"
+        },
+        {
+          "type": "field",
+          "kind": "RoleBinding",
+          "name": "reader-view",
+          "path": [
+            "roleRef",
+            "name"
+          ],
+          "equals": "view"
+        },
+        {
+          "type": "auth",
+          "sa": "reader",
+          "verb": "list",
+          "resource": "pods",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "reader",
+          "verb": "list",
+          "resource": "nodes",
+          "allowed": false
+        },
+        {
+          "type": "auth",
+          "sa": "reader",
+          "verb": "delete",
+          "resource": "pods",
+          "allowed": false
+        }
+      ]
+    },
+    {
+      "id": "27.7",
+      "title": "Call the API from inside a Pod",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "api-client",
+          "path": [
+            "spec",
+            "serviceAccountName"
+          ],
+          "equals": "viewer"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "api-client"
+        },
+        {
+          "type": "file",
+          "name": "27-07-pods.json",
+          "contains": [
+            "PodList",
+            "api-client"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "27.8",
+      "title": "Do not hand out tokens",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "no-token",
+          "path": [
+            "spec",
+            "automountServiceAccountToken"
+          ],
+          "equals": false
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "no-token"
+        },
+        {
+          "type": "exec",
+          "pod": "no-token",
+          "args": [
+            "sh",
+            "-c",
+            "test -e /var/run/secrets/kubernetes.io/serviceaccount/token && echo yes || echo no"
+          ],
+          "equals": "no"
+        }
+      ]
+    },
+    {
+      "id": "27.9",
+      "title": "A certificate for a new user",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "CertificateSigningRequest",
+          "name": "ch7-dev",
+          "expected": {
+            "spec": {
+              "signerName": "kubernetes.io/kube-apiserver-client"
+            }
+          }
+        },
+        {
+          "type": "file",
+          "name": "27-09-dev.crt",
+          "contains": [
+            "BEGIN CERTIFICATE"
+          ]
+        },
+        {
+          "type": "auth",
+          "user": "ch7-dev",
+          "verb": "list",
+          "resource": "pods",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "user": "ch7-dev",
+          "verb": "delete",
+          "resource": "pods",
+          "allowed": false
+        }
+      ]
+    },
+    {
+      "id": "27.10",
+      "title": "Enforce Pod Security Standards",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Namespace",
+          "name": "cka-d27-secure",
+          "path": [
+            "metadata",
+            "labels",
+            "pod-security.kubernetes.io/enforce"
+          ],
+          "equals": "restricted"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "safe",
+          "namespace": "cka-d27-secure"
+        }
+      ]
+    },
+    {
+      "id": "27.11",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "auth",
+          "sa": "ci",
+          "verb": "get",
+          "resource": "configmaps",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "ci",
+          "verb": "list",
+          "resource": "configmaps",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "ci",
+          "verb": "create",
+          "resource": "configmaps",
+          "allowed": true
+        },
+        {
+          "type": "auth",
+          "sa": "ci",
+          "verb": "delete",
+          "resource": "configmaps",
+          "allowed": false
+        },
+        {
+          "type": "auth",
+          "sa": "ci",
+          "verb": "list",
+          "resource": "secrets",
+          "allowed": false
+        },
+        {
+          "type": "auth",
+          "sa": "ci",
+          "verb": "list",
+          "resource": "pods",
+          "allowed": false
+        },
+        {
+          "type": "field",
+          "kind": "Pod",
+          "name": "ci-runner",
+          "path": [
+            "spec",
+            "serviceAccountName"
+          ],
+          "equals": "ci"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "ci-runner"
+        },
+        {
+          "type": "file",
+          "name": "27-11-delete.txt",
+          "words": [
+            "no"
+          ],
+          "excludes": [
+            "yes"
+          ]
+        }
+      ]
+    }
+  ]
+}

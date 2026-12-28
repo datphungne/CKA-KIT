@@ -1,0 +1,129 @@
+exercises:
+  '27.1':
+    docs:
+    - title: Service accounts
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
+    hint: '`kubectl create serviceaccount`, then `spec.serviceAccountName`.'
+    automated: true
+    solution: "kubectl create serviceaccount app-sa\ncat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\n\
+      kind: Pod\nmetadata:\n  name: sa-pod\nspec:\n  serviceAccountName: app-sa\n  containers:\n  - name:\
+      \ main\n    image: nginx:1.27\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready\
+      \ pod/sa-pod --timeout=180s\n"
+  '27.2':
+    docs:
+    - title: RBAC
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    hint: '`kubectl create role` and `kubectl create rolebinding --serviceaccount=namespace:name`.'
+    automated: true
+    solution: 'kubectl create role pod-reader --verb=get,list,watch --resource=pods
+
+      kubectl create rolebinding viewer-binding --role=pod-reader --serviceaccount=cka-d27:viewer
+
+      '
+  '27.3':
+    docs:
+    - title: Checking API access
+      url: https://kubernetes.io/docs/reference/access-authn-authz/authorization/
+    hint: '`kubectl auth can-i ... --as=system:serviceaccount:<ns>:<name>`.'
+    automated: true
+    solution: 'kubectl auth can-i delete pods --as=system:serviceaccount:cka-d27:viewer > answers/27-03-delete.txt
+      || true
+
+      kubectl auth can-i list pods --as=system:serviceaccount:cka-d27:viewer > answers/27-03-list.txt
+
+      '
+  '27.4':
+    docs:
+    - title: RBAC
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    hint: Deployments belong to the `apps` group; `create role --resource=deployments` fills it in.
+    automated: true
+    solution: 'kubectl create role deployer-role --verb=create,get,list,update --resource=deployments.apps
+
+      kubectl create rolebinding deployer-binding --role=deployer-role --serviceaccount=cka-d27:deployer
+
+      '
+  '27.5':
+    docs:
+    - title: Role and ClusterRole
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole
+    hint: Nodes are not namespaced, so a Role cannot grant them.
+    automated: true
+    solution: 'kubectl create clusterrole ch7-node-viewer --verb=get,list --resource=nodes
+
+      kubectl create clusterrolebinding ch7-node-viewer --clusterrole=ch7-node-viewer --serviceaccount=cka-d27:auditor
+
+      '
+  '27.6':
+    docs:
+    - title: RoleBinding and ClusterRoleBinding
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/#rolebinding-and-clusterrolebinding
+    hint: A RoleBinding may point to a ClusterRole.
+    automated: true
+    solution: 'kubectl create rolebinding reader-view --clusterrole=view --serviceaccount=cka-d27:reader
+
+      '
+  '27.7':
+    docs:
+    - title: Accessing the API from a Pod
+      url: https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/
+    hint: The token and CA are in `/var/run/secrets/kubernetes.io/serviceaccount/`; the API is `https://kubernetes.default.svc`.
+      (`viewer` got its rights in an earlier exercise.)
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: api-client\n\
+      spec:\n  serviceAccountName: viewer\n  containers:\n  - name: main\n    image: nginx:1.27\nEOF\n\
+      kubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready pod/api-client --timeout=180s\n\
+      kubectl exec api-client -- sh -c 'S=/var/run/secrets/kubernetes.io/serviceaccount; curl -s --cacert\
+      \ $S/ca.crt -H \"Authorization: Bearer $(cat $S/token)\" https://kubernetes.default.svc/api/v1/namespaces/cka-d27/pods'\
+      \ > answers/27-07-pods.json\n"
+  '27.8':
+    docs:
+    - title: Opt out of API credential automounting
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/#opt-out-of-api-credential-automounting
+    hint: '`automountServiceAccountToken: false`.'
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: no-token\n\
+      spec:\n  automountServiceAccountToken: false\n  containers:\n  - name: main\n    image: nginx:1.27\n\
+      EOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready pod/no-token --timeout=180s\n"
+  '27.9':
+    docs:
+    - title: Certificate signing requests
+      url: https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/
+    hint: The user name is the CN of the certificate. `request` is the CSR in base64 on one line; signerName
+      `kubernetes.io/kube-apiserver-client`.
+    automated: true
+    solution: "openssl genrsa -out /tmp/dev.key 2048\nopenssl req -new -key /tmp/dev.key -subj \"/CN=ch7-dev\"\
+      \ -out /tmp/dev.csr\ncat <<EOF | kubectl apply -f -\napiVersion: certificates.k8s.io/v1\nkind: CertificateSigningRequest\n\
+      metadata:\n  name: ch7-dev\nspec:\n  request: $(base64 -w0 < /tmp/dev.csr)\n  signerName: kubernetes.io/kube-apiserver-client\n\
+      \  usages: [\"client auth\"]\nEOF\nkubectl certificate approve ch7-dev\nkubectl wait --for=jsonpath='{.status.certificate}'\
+      \ csr/ch7-dev --timeout=60s\nkubectl get csr ch7-dev -o jsonpath='{.status.certificate}' | base64\
+      \ -d > answers/27-09-dev.crt\nkubectl create role dev-reader --verb=list --resource=pods\nkubectl\
+      \ create rolebinding dev-reader --role=dev-reader --user=ch7-dev\n"
+  '27.10':
+    docs:
+    - title: Pod security admission
+      url: https://kubernetes.io/docs/concepts/security/pod-security-admission/
+    - title: Pod security standards
+      url: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+    hint: Label the namespace. `restricted` needs runAsNonRoot, a seccomp profile, no privilege escalation
+      and all capabilities dropped. The rejection message lists what is missing.
+    automated: true
+    solution: "kubectl label namespace cka-d27-secure pod-security.kubernetes.io/enforce=restricted --overwrite\n\
+      cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: safe\n  namespace:\
+      \ cka-d27-secure\nspec:\n  securityContext:\n    runAsNonRoot: true\n    runAsUser: 1000\n    seccompProfile:\
+      \ {type: RuntimeDefault}\n  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"\
+      sleep\", \"3600\"]\n    securityContext:\n      allowPrivilegeEscalation: false\n      capabilities:\
+      \ {drop: [\"ALL\"]}\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready\
+      \ pod/safe -n cka-d27-secure --timeout=180s\n"
+  '27.11':
+    docs:
+    - title: RBAC
+      url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+    hint: Every step is covered by an earlier lesson of this chapter.
+    automated: true
+    solution: "kubectl create serviceaccount ci\nkubectl create role ci-role --verb=get,list,create --resource=configmaps\n\
+      kubectl create rolebinding ci-binding --role=ci-role --serviceaccount=cka-d27:ci\ncat > /tmp/answer.yaml\
+      \ <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: ci-runner\nspec:\n  serviceAccountName:\
+      \ ci\n  containers:\n  - name: main\n    image: nginx:1.27\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl wait --for=condition=Ready pod/ci-runner --timeout=180s\nkubectl auth can-i delete configmaps\
+      \ --as=system:serviceaccount:cka-d27:ci > answers/27-11-delete.txt || true\n"

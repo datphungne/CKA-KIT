@@ -82,8 +82,8 @@ def check_task(task,namespace,run,answers=ROOT/'answers'):
             if c.get('container'):args+=['-c',c['container']]
             success,out=run(*args);ok=success and all(s in out for s in c['contains']);detail=f"logs from {c['kind']}/{c['name']}"
         elif kind=='auth':
-            success,out=run('kubectl','-n',namespace,'auth','can-i',c['verb'],c['resource'],'--as',f"system:serviceaccount:{namespace}:{c['sa']}")
-            ok=(success and out.strip()=='yes') if c['allowed'] else (not success and out.strip()=='no');detail=f"{c['sa']}: {c['verb']} {c['resource']}"
+            success,out=run('kubectl','-n',namespace,'auth','can-i',c['verb'],c['resource'],'--as',c.get('user') or f"system:serviceaccount:{namespace}:{c['sa']}")
+            ok=(success and out.strip()=='yes') if c['allowed'] else (not success and out.strip()=='no');detail=f"{c.get('user') or c['sa']}: {c['verb']} {c['resource']}"
         elif kind=='file':
             target=(answers/c['name']).resolve();base=answers.resolve()
             ok=target.is_relative_to(base) and target.is_file();detail=f"answers/{c['name']}"

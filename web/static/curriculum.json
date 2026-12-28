@@ -168,7 +168,15 @@
       "title": "Storage và StatefulSet",
       "exerciseCount": 11,
       "manualCount": 0
+    },
+    {
+      "day": 27,
+      "kind": "chapter",
+      "chapter": 7,
+      "title": "RBAC, ServiceAccount và bảo mật",
+      "exerciseCount": 11,
+      "manualCount": 0
     }
   ],
-  "totalExercises": 321
+  "totalExercises": 332
 }

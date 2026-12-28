@@ -71,6 +71,9 @@ cleanup_cluster_scope() {
         kubectl delete storageclass ch6-retain --ignore-not-found
         node_exec cka-14d-worker rm -rf /opt/cka-ch6
         node_exec cka-14d-worker2 rm -rf /opt/cka-ch6 ;;
+    27) kubectl delete namespace cka-d27-secure --ignore-not-found --wait=true --timeout=180s
+        kubectl delete clusterrole,clusterrolebinding ch7-node-viewer --ignore-not-found
+        kubectl delete csr ch7-dev --ignore-not-found ;;
     20) kubectl delete crd backups.cka.io webapps.training.cka.io --ignore-not-found ;;
   esac
 }
