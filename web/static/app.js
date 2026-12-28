@@ -55,7 +55,7 @@ async function refreshStatus(){
     $('cleanupBtn').disabled=!s.ready||labBusy();
     $('resetBtn').disabled=!s.ready||labBusy();
     const notice=$('workspaceNotice');notice.classList.toggle('error',!!s.error);
-    notice.textContent=s.error||(!s.clusterExists?'Welcome to your local workspace. Select a day and start the lab. First launch creates a three-node Kubernetes cluster.':!s.ready?'Cluster is starting. Watch the action log for progress.':state.resources?.connected?'Workspace ready. Solve the exercises in the terminal, then verify your work.':'Cluster ready. Start this day to seed its exercise resources.');
+    notice.textContent=s.error||(!s.clusterExists?'Welcome to your local workspace. Select a day and start the lab. First launch creates a three-node Kubernetes cluster.':!s.ready?'Cluster is starting. Watch the action log for progress.':state.resources?.connected?'Workspace ready. Solve the exercises in the terminal, then verify your work.':`Cluster ready. Press Start Lab to seed ${unitLabel()}.`);
     if(!s.ready && state.socket){state.socket.close();state.socket=null;terminalOffline();}
     return s;
   }catch(e){state.status=null;setConnected(false,false);$('workspaceNotice').textContent='Console connection lost. Check that docker compose is running.';$('workspaceNotice').classList.add('error');}

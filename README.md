@@ -28,6 +28,12 @@ docker compose up --build        # or ./start.sh on Linux/macOS/WSL
 
 Open **http://127.0.0.1:8765**, pick a day and press **Create cluster & start** (first time only, ~3–5 minutes), then **Start Lab**.
 
+## Chapters: the zero-to-hero path
+
+**Chương 1 — Kiến trúc, kubectl, YAML, Pod** (10 lessons and 1 challenge) is the first chapter of the new path; the console opens on it. Each exercise has a **Kiến thức** tab (Vietnamese) beside **Task**. It assumes you know Linux and Docker, not Kubernetes. Days 01–20 stay available while the remaining chapters are written.
+
+Exercises that pass **Check lab** are recorded in `answers/progress.json` (the `cka-kit-answers` volume). They survive reloads and **End lab**; your workspace files still do not. `docker compose down -v` erases progress too.
+
 ## Daily workflow
 
 The practice screen shows one question on the left and a full-height terminal on the right. Use the numbered buttons or **Next / ←** to move between questions without reconnecting the terminal. **Mark for review** flags a question; review flags and results exist only in the current page session. Nothing is restored after a reload. Open **Lab library** to switch days, drag the divider to resize the panels, or use **⛶** to expand the terminal. **Check lab** grades all tasks for the selected day and shows PASS / FAIL / MANUAL on the question buttons. Use **End lab** to discard that day's resources, evidence and session results. Reset and diagnostics are in the **•••** menu.
@@ -37,7 +43,7 @@ The practice screen shows one question on the left and a full-height terminal on
 3. **Solve in the terminal.** The shell opens with the day's namespace as default, `k=kubectl`, tab completion, `vim`, `helm` and `$do` (`--dry-run=client -o yaml`). Save evidence files under `/workspace/answers` (shared with the terminal only for the active lab; **End lab** deletes that day's files).
 4. **Resources / Events** tabs show live API data for the namespace. If the API is unreachable they say *Disconnected* instead of showing an empty list.
 5. **Stuck?** Every exercise has two levels of help under its description. **💡 Hint** shows links into the documentation you may open during the real exam (kubernetes.io/docs, helm.sh/docs, gateway-api.sigs.k8s.io — check the current Candidate Handbook) plus a one-line nudge. **🔑 Solution** shows a complete, commented reference answer with a Copy button. Solutions tagged **verified** are executed against the grader by the test suite.
-6. **Verify all tasks** runs `days/dayXX/verify.sh` against live cluster state and marks each task PASS / FAIL / MANUAL. Results are held in page memory only; no completion history is saved.
+6. **Verify all tasks** runs `days/dayXX/verify.sh` against live cluster state and marks each task PASS / FAIL / MANUAL. Results of the current check are held in page memory; passed exercises are also recorded (see Chapters).
 7. **End lab** deletes both namespaces and the day's answer files, uncordons the workers and removes the Day 02 scheduling taint/label.
 
 The entire learner `/workspace` belongs to the current day. Files such as `test.yaml`, hidden files, custom folders, edited course templates and everything under `answers/` are kept while that lab is open (including terminal reconnects), then removed together on End/reset/day switch. No filename prefix is required. Each day gets its own file area; the grader reads that day's `answers/` directory.
