@@ -64,10 +64,7 @@ ch.lesson('Give Pods one stable address', 10,
 
 Pod sinh ra và mất đi, IP đổi liên tục. **Service** cho một tên và một IP cố định đứng trước nhóm Pod, chọn bằng label, và chia đều request.
 
-```text
-client --> web-svc (ClusterIP 10.96.x.x) --+--> Pod app=web 10.244.1.5
-                                           +--> Pod app=web 10.244.2.7
-```
+Client gọi một địa chỉ ClusterIP cố định của `web-svc`; Service chuyển tiếp tới một trong các Pod có label `app=web`, dù IP của các Pod đó thay đổi.
 
 Danh sách IP Pod phía sau nằm trong **EndpointSlice**, tự cập nhật khi Pod Ready hoặc mất.
 
@@ -267,9 +264,7 @@ ch.lesson('A real load balancer address', 10,
 
 `type: LoadBalancer` xin một IP bên ngoài. Trên cloud, nhà cung cấp tạo load balancer thật; cluster tự dựng cần thêm một thành phần như **MetalLB**. Không có thì `EXTERNAL-IP` đứng ở `<pending>` mãi.
 
-```text
-ClusterIP  ⊂  NodePort  ⊂  LoadBalancer
-```
+Ba loại lồng nhau: NodePort gồm cả ClusterIP, và LoadBalancer gồm cả NodePort.
 
 ## Lệnh và YAML mẫu
 
@@ -347,11 +342,11 @@ spec:
 
 Mặc định mọi Pod nói chuyện được với mọi Pod. **NetworkPolicy** là tường lửa theo label. Khi một Pod được ít nhất một policy chọn theo hướng nào, hướng đó **chỉ còn** những gì policy cho phép.
 
-```text
-không policy      : cho tất cả
-policy, không rule : cấm tất cả
-policy có rule     : chỉ cho đúng rule
-```
+| Tình huống | Traffic vào Pod |
+|---|---|
+| Không có policy nào | cho tất cả |
+| Có policy, không có rule | cấm tất cả |
+| Policy có rule | chỉ cho đúng rule |
 
 ## Lệnh và YAML mẫu
 
@@ -515,9 +510,7 @@ ch.lesson('Route HTTP with Ingress', 12,
 
 Service chia tải ở tầng TCP. **Ingress** định tuyến **HTTP** theo tên miền và đường dẫn, nhiều ứng dụng dùng chung một cửa vào. Object Ingress chỉ là quy tắc; phải có **Ingress controller** (lab dùng Traefik) thực thi nó.
 
-```text
-client -> controller -> (Host: shop.local) -> Service catalog -> Pod
-```
+Request đi từ client tới ingress controller; controller đọc header `Host: shop.local` rồi chuyển tới Service `catalog` và Pod phía sau.
 
 ## Lệnh và YAML mẫu
 

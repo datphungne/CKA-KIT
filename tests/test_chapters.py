@@ -240,3 +240,22 @@ def test_damaged_progress_file_is_kept_aside(tmp_path):
     progress.record('  [PASS]   21.1 Map', 21, path)
     assert (tmp_path / 'progress.json.bad').read_text(encoding='utf-8') == '{broken'
     assert '21.1' in progress.load(path)
+
+
+def test_diagrams_come_from_the_official_docs():
+    """No hand-drawn arrow art; every picture is a local copy with its source and licence."""
+    static = Path(__file__).resolve().parents[1] / 'web' / 'static'
+    pictures = 0
+    for day in chapter_days():
+        for path in sorted((static.parents[1] / 'days' / f'day{day:02d}' / 'knowledge').glob('*.md')):
+            text = path.read_text(encoding='utf-8')
+            for block in re.findall(r'```text\n(.*?)```', text, re.S):
+                assert not re.search('->|<-|-->|⊂', block), f'{path.name}: drawn diagram\n{block}'
+            for match in re.finditer(r'!\[[^\]]+\]\(([^)]+)\)\n\n([^\n]+)', text):
+                source, caption = match.groups()
+                assert source.startswith('/static/diagrams/'), path.name
+                assert (static / source.removeprefix('/static/')).is_file(), source
+                assert 'https://kubernetes.io/docs/' in caption and 'CC BY 4.0' in caption, path.name
+                pictures += 1
+            assert text.count('![') == len(re.findall(r'!\[[^\]]+\]\([^)]+\)\n\nHình|!\[[^\]]+\]\([^)]+\)\n\n\*Hình', text)), path.name
+    assert pictures >= 15

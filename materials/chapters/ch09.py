@@ -31,9 +31,7 @@ ch.lesson('Install a chart', 12,
 
 Một ứng dụng thật gồm nhiều file YAML. **Helm** đóng gói chúng thành **chart** (template + giá trị mặc định). Mỗi lần cài là một **release**; mỗi lần đổi là một **revision**.
 
-```text
-chart + values  --helm install-->  release (revision 1) -> object trong cluster
-```
+`helm install` ghép chart với values thành một **release** (revision 1) và tạo các object trong cluster.
 
 ## Lệnh và YAML mẫu
 
@@ -211,7 +209,7 @@ images:
 
 ```text
 base/ (deployment.yaml, kustomization.yaml)
-overlays/ch9/kustomization.yaml  -> trỏ về ../../base
+overlays/ch9/kustomization.yaml   (resources: ../../base)
 ```
 
 ## Lệnh và YAML mẫu
@@ -421,9 +419,7 @@ ch.lesson('Install an operator', 12,
 
 **Operator** = CRD + **controller**. Controller chạy vòng lặp: đọc trạng thái mong muốn trong custom resource, tạo/sửa object thật cho khớp.
 
-```text
-WebApp (bạn viết) -> web-operator đọc -> Deployment + ConfigMap + Service
-```
+Bạn viết một `WebApp`; `web-operator` đọc nó rồi tạo Deployment, ConfigMap và Service.
 
 ## Lệnh và YAML mẫu
 

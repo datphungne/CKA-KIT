@@ -46,7 +46,7 @@ def test_knowledge_structure():
         for file in (ROOT / 'days' / f'day{day}' / 'knowledge').glob('*.md'):
             text = file.read_text(encoding='utf-8')
             assert all(s in text for s in SECTIONS), file.name
-            links = re.findall(r'\]\((\S+?)\)', text)
+            links = re.findall(r'(?<!!)\[[^\]]*\]\((\S+?)\)', text)  # pictures are checked in test_chapters
             assert links, file.name
             assert all(urlparse(u).hostname in EXAM_DOC_HOSTS for u in links), file.name
 

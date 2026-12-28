@@ -3,9 +3,12 @@
 Run one chapter from the repository root: python materials/chapters/ch02.py
 """
 import json
+import sys
 from pathlib import Path
 
 import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from figures import place
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = 'https://kubernetes.io/docs/'
@@ -52,7 +55,7 @@ class Chapter:
     def lesson(self, title, minutes, mission, passed, check, hint, docs, solution, checks, knowledge):
         self.lessons.append(dict(title=title, minutes=minutes, mission=mission, passed=passed, check=check, hint=hint,
                                  docs=[{'title': t, 'url': u} for t, u in docs], solution=solution.strip() + '\n',
-                                 checks=checks, knowledge=knowledge.strip() + '\n'))
+                                 checks=checks, knowledge=place(f'{20 + self.number}.{len(self.lessons) + 1}', knowledge.strip() + '\n')))
 
     def seed(self, *manifests):
         """Objects (dicts or YAML text) that exist before the learner starts."""

@@ -63,9 +63,7 @@ spec:
 
 **Request** là phần tài nguyên được giữ chỗ: scheduler chỉ đặt Pod lên node còn đủ. **Limit** là trần: dùng quá CPU thì bị bóp (throttle), quá memory thì bị kill.
 
-```text
-node 4 CPU: [request A][request B][ còn trống ]  <- scheduler nhìn request, không nhìn mức dùng thật
-```
+Scheduler cộng **request** của các Pod trên node để biết còn chỗ không; nó không nhìn mức dùng thật.
 
 ## Lệnh và YAML mẫu
 

@@ -81,9 +81,7 @@ Filesystem của container mất khi Pod bị xóa. Kubernetes tách hai vai:
 - **PersistentVolume (PV)**: một phần dung lượng có thật, thuộc cluster.
 - **PersistentVolumeClaim (PVC)**: yêu cầu của ứng dụng ("cho tôi 200Mi").
 
-```text
-Pod -> PVC (namespace) -> PV (cluster) -> đĩa thật
-```
+Pod dùng PVC (thuộc namespace), PVC gắn với một PV (thuộc cluster), PV trỏ tới đĩa thật.
 
 ## Lệnh và YAML mẫu
 
@@ -182,9 +180,7 @@ ch.lesson('Volumes on demand', 10,
 
 Viết PV bằng tay không xuể. **StorageClass** khai báo một "nhà cung cấp"; khi có PVC, nó tự tạo PV. Đó là **dynamic provisioning**.
 
-```text
-PVC (class standard) -> provisioner -> PV mới -> Bound
-```
+PVC ghi class `standard`, provisioner tạo một PV mới, rồi PVC thành `Bound`.
 
 ## Lệnh và YAML mẫu
 

@@ -41,9 +41,7 @@ kubectl create rolebinding dev-reader --role=dev-reader --user=ch7-dev''',
 
 Kubernetes không có object "User". Ai cầm chứng chỉ do CA của cluster ký thì được coi là user có tên bằng **CN** (group bằng **O**). Cấp quyền cho tên đó bằng RBAC.
 
-```text
-key + CSR -> object CSR -> approve -> certificate -> RoleBinding --user
-```
+Các bước: tạo key và CSR, gửi object CertificateSigningRequest, approve, lấy certificate, rồi cấp quyền bằng RoleBinding với `--user`.
 
 ## Lệnh và YAML mẫu
 

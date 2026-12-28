@@ -112,10 +112,7 @@ spec:
 
 Ứng dụng đọc file cấu hình thì mount ConfigMap thành **volume**: mỗi key là một file, value là nội dung.
 
-```text
-ConfigMap web-page                 Pod
-  index.html: "hello"   ---->   /usr/share/nginx/html/index.html
-```
+Ví dụ: key `index.html` của ConfigMap `web-page` hiện ra trong Pod thành file `/usr/share/nginx/html/index.html`.
 
 ## Lệnh và YAML mẫu
 
@@ -348,9 +345,7 @@ spec:
 
 **Init container** chạy **trước** container chính, lần lượt từng cái, và phải thoát thành công. Dùng để chuẩn bị dữ liệu, chờ dịch vụ khác, sửa quyền file.
 
-```text
-init-1 (xong) -> init-2 (xong) -> container chính chạy song song
-```
+Thứ tự: init container thứ nhất chạy xong, rồi tới thứ hai, sau đó các container chính mới chạy song song.
 
 **emptyDir** là thư mục trống sống cùng Pod, dùng để các container trao file cho nhau.
 
@@ -417,9 +412,7 @@ spec:
 
 **Sidecar** là container phụ chạy **cùng lúc** với ứng dụng trong một Pod: thu log, proxy, đồng bộ file. Chúng chung network (gọi nhau qua `localhost`) và có thể chung volume.
 
-```text
-Pod: [writer] --ghi--> (emptyDir) --đọc--> [shipper] --stdout--> kubectl logs
-```
+Trong bài: `writer` ghi vào volume `emptyDir`, `shipper` đọc từ đó và in ra stdout để `kubectl logs` thấy được.
 
 ## Lệnh và YAML mẫu
 

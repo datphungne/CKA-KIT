@@ -43,9 +43,7 @@ spec:
 
 Kubernetes có hai loại danh tính: **user** (con người, xác thực bằng chứng chỉ hoặc token bên ngoài) và **ServiceAccount** (ứng dụng chạy trong Pod). Mỗi namespace có sẵn SA `default`; nên tạo SA riêng cho từng ứng dụng.
 
-```text
-Xác thực (bạn là ai?)  ->  Phân quyền (được làm gì?)  ->  Admission (object có hợp lệ?)
-```
+Mỗi request qua ba cửa theo thứ tự: **xác thực** (bạn là ai), **phân quyền** (được làm gì), **admission** (object có hợp lệ không).
 
 ## Lệnh và YAML mẫu
 
@@ -85,9 +83,7 @@ ch.lesson('Grant read access with a Role', 12,
 
 **RBAC** gồm hai mảnh: *quyền gì* (Role) và *cho ai* (RoleBinding). Chỉ có cấp quyền, không có cấm: không được cấp nghĩa là không được.
 
-```text
-ServiceAccount <- RoleBinding -> Role: [verbs] trên [resources]
-```
+**Role** liệt kê verbs trên resources; **RoleBinding** gắn Role đó cho ServiceAccount.
 
 ## Lệnh và YAML mẫu
 

@@ -29,13 +29,7 @@ ch.lesson('Create a Deployment', 8,
 
 Pod bạn tạo ở Chương 1 chết là mất hẳn. **Deployment** giải quyết việc đó: bạn khai báo "tôi muốn 3 bản chạy image này", và controller giữ đúng như vậy.
 
-```text
-Deployment  (bản khai báo: image, số replica, cách cập nhật)
-    |
-ReplicaSet  (giữ đủ N Pod của MỘT phiên bản)
-    |
-Pod  Pod  Pod
-```
+Ba tầng lồng nhau: **Deployment** (khai báo image, số replica, cách cập nhật) tạo **ReplicaSet** (giữ đủ N Pod của một phiên bản), ReplicaSet tạo các **Pod**.
 
 Bạn chỉ làm việc với Deployment; ReplicaSet và Pod do nó tạo ra. Ba tầng nối với nhau bằng **label selector** (bài 1.5).
 
@@ -92,9 +86,7 @@ ch.lesson('Watch it heal itself', 8,
 
 Controller chạy một vòng lặp: **so trạng thái mong muốn với trạng thái thật, rồi sửa cho khớp**. Xóa một Pod thì ReplicaSet thấy còn 2/3 và tạo thêm một Pod mới, tên mới, IP mới.
 
-```text
-muốn 3  ->  đếm được 2  ->  tạo 1  ->  đếm được 3  ->  không làm gì
-```
+Ví dụ: bạn muốn 3 Pod, controller đếm được 2 thì tạo thêm 1; đếm đủ 3 thì không làm gì.
 
 ## Lệnh và YAML mẫu
 
@@ -166,10 +158,7 @@ ch.lesson('Roll out a new version', 10,
 
 Đổi bất cứ thứ gì trong `spec.template` là tạo **phiên bản mới**. Deployment dựng ReplicaSet mới, tăng dần nó và giảm dần ReplicaSet cũ, nên ứng dụng không bị gián đoạn. Đó là **rolling update**.
 
-```text
-rs cũ: 3  2  1  0
-rs mới: 0  1  2  3
-```
+ReplicaSet cũ giảm dần từ 3 về 0, trong khi ReplicaSet mới tăng dần từ 0 lên 3.
 
 ## Lệnh và YAML mẫu
 

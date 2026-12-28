@@ -45,9 +45,10 @@ ch.lesson('The app keeps crashing', 10,
 
 Quy trình chung cho mọi câu troubleshooting:
 
-```text
-get (trạng thái) -> describe (Events) -> logs -> sửa -> get lại
-```
+1. `get`: xem trạng thái
+2. `describe`: đọc Events
+3. `logs`: đọc log
+4. Sửa, rồi `get` lại
 
 ## Lệnh và YAML mẫu
 
@@ -188,9 +189,12 @@ ch.lesson('The Service answers nothing', 10,
 
 Service chỉ là danh sách **endpoint** chọn theo label. Không có endpoint thì không ai trả lời.
 
-```text
-selector khớp label Pod?  -> Pod Ready?  -> targetPort đúng?  -> NetworkPolicy?
-```
+Kiểm tra theo thứ tự:
+
+1. Selector có khớp label của Pod?
+2. Pod đã Ready?
+3. `targetPort` đúng?
+4. Có NetworkPolicy chặn?
 
 ## Lệnh và YAML mẫu
 
@@ -539,14 +543,14 @@ Bài tổng hợp: nhiều lỗi chồng nhau. Sửa một lỗi xong phải ki�
 
 ## Lệnh và YAML mẫu
 
-```text
-Pod Pending            -> describe: scheduler
-ContainerCreating      -> describe: volume, CNI
-ImagePullBackOff       -> tên image
-CrashLoopBackOff       -> logs --previous
-Running 0/1            -> readiness probe
-Ready nhưng không vào  -> endpoints, targetPort, NetworkPolicy, DNS
-```
+| Triệu chứng | Xem |
+|---|---|
+| `Pending` | `describe`: thông báo của scheduler |
+| `ContainerCreating` | `describe`: volume, CNI |
+| `ImagePullBackOff` | tên image |
+| `CrashLoopBackOff` | `logs --previous` |
+| `Running` mà `0/1` | readiness probe |
+| Ready nhưng không vào được | endpoints, `targetPort`, NetworkPolicy, DNS |
 
 ## Lỗi hay gặp
 
