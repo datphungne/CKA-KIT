@@ -1,0 +1,548 @@
+{
+  "namespace": "cka-d23",
+  "tasks": [
+    {
+      "id": "23.1",
+      "title": "Configuration as environment variables",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "ConfigMap",
+          "name": "app-config",
+          "path": [
+            "data",
+            "MODE"
+          ],
+          "equals": "production"
+        },
+        {
+          "type": "field",
+          "kind": "ConfigMap",
+          "name": "app-config",
+          "path": [
+            "data",
+            "REGION"
+          ],
+          "equals": "eu"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "config-env",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "envFrom": [
+                    {
+                      "configMapRef": {
+                        "name": "app-config"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "config-env"
+        },
+        {
+          "type": "exec",
+          "pod": "config-env",
+          "args": [
+            "printenv",
+            "MODE"
+          ],
+          "equals": "production"
+        }
+      ]
+    },
+    {
+      "id": "23.2",
+      "title": "Configuration as files",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "page",
+          "expected": {
+            "spec": {
+              "volumes": [
+                {
+                  "configMap": {
+                    "name": "web-page"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "page"
+        },
+        {
+          "type": "exec",
+          "pod": "page",
+          "args": [
+            "curl",
+            "-s",
+            "localhost"
+          ],
+          "contains": [
+            "hello from configmap"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "23.3",
+      "title": "Keep secrets in a Secret",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Secret",
+          "name": "db-cred",
+          "path": [
+            "data",
+            "password"
+          ],
+          "equals": "UzNjcjN0IQ=="
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "db-client",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "env": [
+                    {
+                      "name": "DB_PASSWORD",
+                      "valueFrom": {
+                        "secretKeyRef": {
+                          "name": "db-cred",
+                          "key": "password"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "db-client"
+        },
+        {
+          "type": "exec",
+          "pod": "db-client",
+          "args": [
+            "printenv",
+            "DB_PASSWORD"
+          ],
+          "equals": "S3cr3t!"
+        },
+        {
+          "type": "file",
+          "name": "23-03-password.txt",
+          "contains": [
+            "S3cr3t!"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "23.4",
+      "title": "Only send traffic when ready",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Deployment",
+          "name": "shop-web",
+          "expected": {
+            "spec": {
+              "template": {
+                "spec": {
+                  "containers": [
+                    {
+                      "readinessProbe": {
+                        "httpGet": {
+                          "path": "/",
+                          "port": 80
+                        },
+                        "periodSeconds": 5
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Deployment",
+          "name": "shop-web"
+        }
+      ]
+    },
+    {
+      "id": "23.5",
+      "title": "Restart what is stuck",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "selfheal",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "livenessProbe": {
+                    "exec": {
+                      "command": [
+                        "cat",
+                        "/tmp/healthy"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "selfheal"
+        },
+        {
+          "type": "exec",
+          "pod": "selfheal",
+          "args": [
+            "ls",
+            "/tmp/healthy"
+          ],
+          "equals": "/tmp/healthy"
+        },
+        {
+          "type": "min",
+          "kind": "Pod",
+          "name": "selfheal",
+          "path": [
+            "status",
+            "containerStatuses",
+            0,
+            "restartCount"
+          ],
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "23.6",
+      "title": "Prepare with an init container",
+      "checks": [
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "site",
+          "expected": {
+            "spec": {
+              "initContainers": [
+                {
+                  "image": "busybox:1.36"
+                }
+              ],
+              "volumes": [
+                {
+                  "emptyDir": {}
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "site"
+        },
+        {
+          "type": "exec",
+          "pod": "site",
+          "args": [
+            "curl",
+            "-s",
+            "localhost"
+          ],
+          "contains": [
+            "built by init"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "23.7",
+      "title": "Ship logs with a sidecar",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "audit"
+        },
+        {
+          "type": "logs",
+          "kind": "pod",
+          "name": "audit",
+          "container": "shipper",
+          "contains": [
+            "audit-event"
+          ]
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "audit",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "name": "writer"
+                },
+                {
+                  "name": "shipper"
+                }
+              ],
+              "volumes": [
+                {
+                  "emptyDir": {}
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "23.8",
+      "title": "Run without root",
+      "checks": [
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "locked"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "locked",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "securityContext": {
+                    "readOnlyRootFilesystem": true,
+                    "allowPrivilegeEscalation": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "exec",
+          "pod": "locked",
+          "args": [
+            "id",
+            "-u"
+          ],
+          "equals": "1000"
+        },
+        {
+          "type": "exec",
+          "pod": "locked",
+          "args": [
+            "id",
+            "-g"
+          ],
+          "equals": "3000"
+        }
+      ]
+    },
+    {
+      "id": "23.9",
+      "title": "Run a task to completion with a Job",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "Job",
+          "name": "report",
+          "path": [
+            "spec",
+            "completions"
+          ],
+          "equals": 3
+        },
+        {
+          "type": "field",
+          "kind": "Job",
+          "name": "report",
+          "path": [
+            "spec",
+            "parallelism"
+          ],
+          "equals": 2
+        },
+        {
+          "type": "field",
+          "kind": "Job",
+          "name": "report",
+          "path": [
+            "status",
+            "succeeded"
+          ],
+          "equals": 3
+        },
+        {
+          "type": "logs",
+          "kind": "job",
+          "name": "report",
+          "contains": [
+            "report-done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "23.10",
+      "title": "Schedule it with a CronJob",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "CronJob",
+          "name": "cleanup",
+          "path": [
+            "spec",
+            "schedule"
+          ],
+          "equals": "30 2 * * *"
+        },
+        {
+          "type": "ready",
+          "kind": "Job",
+          "name": "cleanup-manual"
+        },
+        {
+          "type": "logs",
+          "kind": "job",
+          "name": "cleanup-manual",
+          "contains": [
+            "cleaned"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "23.11",
+      "title": "Chapter challenge",
+      "checks": [
+        {
+          "type": "field",
+          "kind": "ConfigMap",
+          "name": "final-config",
+          "path": [
+            "data",
+            "GREETING"
+          ],
+          "equals": "xin-chao"
+        },
+        {
+          "type": "ready",
+          "kind": "Pod",
+          "name": "final-app"
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "final-app",
+          "expected": {
+            "spec": {
+              "volumes": [
+                {
+                  "secret": {
+                    "secretName": "final-secret"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "kind": "Pod",
+          "name": "final-app",
+          "expected": {
+            "spec": {
+              "containers": [
+                {
+                  "env": [
+                    {
+                      "name": "GREETING",
+                      "valueFrom": {
+                        "configMapKeyRef": {
+                          "name": "final-config",
+                          "key": "GREETING"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "exec",
+          "pod": "final-app",
+          "args": [
+            "cat",
+            "/etc/secret/token"
+          ],
+          "equals": "abc123"
+        },
+        {
+          "type": "exec",
+          "pod": "final-app",
+          "args": [
+            "id",
+            "-u"
+          ],
+          "equals": "1000"
+        },
+        {
+          "type": "ready",
+          "kind": "Job",
+          "name": "final-job"
+        },
+        {
+          "type": "logs",
+          "kind": "job",
+          "name": "final-job",
+          "contains": [
+            "final-done"
+          ]
+        }
+      ]
+    }
+  ]
+}

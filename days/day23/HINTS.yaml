@@ -1,0 +1,137 @@
+exercises:
+  '23.1':
+    docs:
+    - title: Configure a Pod to use a ConfigMap
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+    hint: Use `envFrom` with `configMapRef`.
+    automated: true
+    solution: "kubectl create configmap app-config --from-literal=MODE=production --from-literal=REGION=eu\n\
+      cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: config-env\nspec:\n\
+      \  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"sleep\", \"3600\"]\n  \
+      \  envFrom:\n    - configMapRef:\n        name: app-config\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl wait --for=condition=Ready pod/config-env --timeout=180s\n"
+  '23.2':
+    docs:
+    - title: Add ConfigMap data to a volume
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/#add-configmap-data-to-a-volume
+    hint: Mount the ConfigMap as a volume.
+    automated: true
+    solution: "kubectl create configmap web-page --from-literal=index.html=\"hello from configmap\"\n\
+      cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: page\nspec:\n  containers:\n\
+      \  - name: nginx\n    image: nginx:1.27\n    volumeMounts:\n    - name: content\n      mountPath:\
+      \ /usr/share/nginx/html\n  volumes:\n  - name: content\n    configMap:\n      name: web-page\nEOF\n\
+      kubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready pod/page --timeout=180s\n\
+      sleep 2\n"
+  '23.3':
+    docs:
+    - title: Secrets
+      url: https://kubernetes.io/docs/concepts/configuration/secret/
+    hint: '`kubectl create secret generic`; `secretKeyRef`; values in YAML are base64.'
+    automated: true
+    solution: "kubectl create secret generic db-cred --from-literal=password='S3cr3t!'\ncat > /tmp/answer.yaml\
+      \ <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: db-client\nspec:\n  containers:\n  - name:\
+      \ main\n    image: busybox:1.36\n    command: [\"sleep\", \"3600\"]\n    env:\n    - name: DB_PASSWORD\n\
+      \      valueFrom:\n        secretKeyRef:\n          name: db-cred\n          key: password\nEOF\n\
+      kubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Ready pod/db-client --timeout=180s\n\
+      kubectl get secret db-cred -o jsonpath='{.data.password}' | base64 -d > answers/23-03-password.txt\n"
+  '23.4':
+    docs:
+    - title: Probes
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+    hint: '`readinessProbe.httpGet` with `path` and `port`, plus `periodSeconds`.'
+    automated: true
+    solution: 'kubectl patch deployment shop-web --type=json -p ''[{"op":"add","path":"/spec/template/spec/containers/0/readinessProbe","value":{"httpGet":{"path":"/","port":80},"periodSeconds":5}}]''
+
+      kubectl rollout status deployment/shop-web --timeout=180s
+
+      '
+  '23.5':
+    docs:
+    - title: Probes
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+    hint: An `exec` liveness probe fails once the file is gone.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: selfheal\n\
+      spec:\n  terminationGracePeriodSeconds: 1\n  containers:\n  - name: main\n    image: busybox:1.36\n\
+      \    command: [\"sh\", \"-c\", \"touch /tmp/healthy; sleep 3600\"]\n    livenessProbe:\n      exec:\n\
+      \        command: [\"cat\", \"/tmp/healthy\"]\n      periodSeconds: 5\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl wait --for=condition=Ready pod/selfheal --timeout=180s\nkubectl exec selfheal -- rm /tmp/healthy\n\
+      for i in $(seq 1 40); do n=$(kubectl get pod selfheal -o jsonpath='{.status.containerStatuses[0].restartCount}');\
+      \ [ \"$n\" -ge 1 ] && break; sleep 3; done\nkubectl wait --for=condition=Ready pod/selfheal --timeout=180s\n"
+  '23.6':
+    docs:
+    - title: Init containers
+      url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+    hint: '`initContainers` share volumes with the main containers. Name the nginx container `web`.'
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: site\nspec:\n\
+      \  initContainers:\n  - name: build\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"echo\
+      \ built by init > /work/index.html\"]\n    volumeMounts:\n    - {name: content, mountPath: /work}\n\
+      \  containers:\n  - name: web\n    image: nginx:1.27\n    volumeMounts:\n    - {name: content, mountPath:\
+      \ /usr/share/nginx/html}\n  volumes:\n  - name: content\n    emptyDir: {}\nEOF\nkubectl apply -f\
+      \ /tmp/answer.yaml\nkubectl wait --for=condition=Ready pod/site --timeout=180s\nsleep 2\n"
+  '23.7':
+    docs:
+    - title: Sidecar containers
+      url: https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/
+    - title: Logging architecture
+      url: https://kubernetes.io/docs/concepts/cluster-administration/logging/
+    hint: '`shipper` runs `tail -F` on the shared file.'
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: audit\nspec:\n\
+      \  containers:\n  - name: writer\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"while\
+      \ true; do echo audit-event >> /var/log/app.log; sleep 2; done\"]\n    volumeMounts:\n    - {name:\
+      \ logs, mountPath: /var/log}\n  - name: shipper\n    image: busybox:1.36\n    command: [\"sh\",\
+      \ \"-c\", \"tail -F /var/log/app.log\"]\n    volumeMounts:\n    - {name: logs, mountPath: /var/log}\n\
+      \  volumes:\n  - name: logs\n    emptyDir: {}\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait\
+      \ --for=condition=Ready pod/audit --timeout=180s\nsleep 5\n"
+  '23.8':
+    docs:
+    - title: Security context
+      url: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+    hint: Set `securityContext` on the Pod and on the container.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: locked\n\
+      spec:\n  securityContext:\n    runAsUser: 1000\n    runAsGroup: 3000\n  containers:\n  - name: main\n\
+      \    image: busybox:1.36\n    command: [\"sleep\", \"3600\"]\n    securityContext:\n      readOnlyRootFilesystem:\
+      \ true\n      allowPrivilegeEscalation: false\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait\
+      \ --for=condition=Ready pod/locked --timeout=180s\n"
+  '23.9':
+    docs:
+    - title: Jobs
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/job/
+    hint: Generate with `kubectl create job`, then add `completions` and `parallelism`.
+    automated: true
+    solution: "cat > /tmp/answer.yaml <<'EOF'\napiVersion: batch/v1\nkind: Job\nmetadata:\n  name: report\n\
+      spec:\n  completions: 3\n  parallelism: 2\n  template:\n    spec:\n      restartPolicy: Never\n\
+      \      containers:\n      - name: main\n        image: busybox:1.36\n        command: [\"sh\", \"\
+      -c\", \"echo report-done\"]\nEOF\nkubectl apply -f /tmp/answer.yaml\nkubectl wait --for=condition=Complete\
+      \ job/report --timeout=180s\n"
+  '23.10':
+    docs:
+    - title: CronJob
+      url: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+    hint: '`kubectl create cronjob`, then `kubectl create job --from=cronjob/...`.'
+    automated: true
+    solution: 'kubectl create cronjob cleanup --image=busybox:1.36 --schedule="30 2 * * *" -- echo cleaned
+
+      kubectl create job cleanup-manual --from=cronjob/cleanup
+
+      kubectl wait --for=condition=Complete job/cleanup-manual --timeout=180s
+
+      '
+  '23.11':
+    docs:
+    - title: Secrets as files
+      url: https://kubernetes.io/docs/concepts/configuration/secret/
+    hint: Every step is covered by an earlier lesson of this chapter.
+    automated: true
+    solution: "kubectl create configmap final-config --from-literal=GREETING=xin-chao\nkubectl create\
+      \ secret generic final-secret --from-literal=token=abc123\ncat > /tmp/answer.yaml <<'EOF'\napiVersion:\
+      \ v1\nkind: Pod\nmetadata:\n  name: final-app\nspec:\n  securityContext:\n    runAsUser: 1000\n\
+      \  containers:\n  - name: main\n    image: busybox:1.36\n    command: [\"sleep\", \"3600\"]\n  \
+      \  env:\n    - name: GREETING\n      valueFrom:\n        configMapKeyRef: {name: final-config, key:\
+      \ GREETING}\n    volumeMounts:\n    - {name: secret, mountPath: /etc/secret}\n  volumes:\n  - name:\
+      \ secret\n    secret:\n      secretName: final-secret\nEOF\nkubectl apply -f /tmp/answer.yaml\n\
+      kubectl create job final-job --image=busybox:1.36 -- echo final-done\nkubectl wait --for=condition=Ready\
+      \ pod/final-app --timeout=180s\nkubectl wait --for=condition=Complete job/final-job --timeout=180s\n"

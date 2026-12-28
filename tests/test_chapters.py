@@ -56,7 +56,7 @@ def test_build_keeps_chapters(monkeypatch):
 
 KNOWN_CHECKS = {"resource", "ready", "field", "missing_field", "exec", "logs", "file", "auth", "spread",
                 "condition", "route_conditions", "service_http", "dns_query", "claim_provisioning", "operator_child",
-                "blocked", "node_file"}
+                "blocked", "node_file", "min"}
 
 
 def test_checks_are_known_types():
@@ -183,3 +183,10 @@ def load_builder():
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     return builder
+
+
+def test_min_check_needs_at_least_the_value():
+    task = {'checks': [{'type': 'min', 'kind': 'Pod', 'name': 'p', 'path': ['status', 'restarts'], 'value': 1}]}
+    for restarts, passes in ((0, False), (1, True), (4, True), (None, False)):
+        body = json.dumps({'status': {} if restarts is None else {'restarts': restarts}})
+        assert (not check_task(task, 'n', lambda *a: (True, body))) is passes, restarts

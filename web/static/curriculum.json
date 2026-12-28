@@ -136,7 +136,15 @@
       "title": "Deployment, ReplicaSet, rollout",
       "exerciseCount": 10,
       "manualCount": 0
+    },
+    {
+      "day": 23,
+      "kind": "chapter",
+      "chapter": 3,
+      "title": "Cấu hình và thiết kế Pod",
+      "exerciseCount": 11,
+      "manualCount": 0
     }
   ],
-  "totalExercises": 274
+  "totalExercises": 285
 }

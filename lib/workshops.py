@@ -133,6 +133,8 @@ def check_task(task,namespace,run,answers=ROOT/'answers'):
                 and app.get('status',{}).get('observedGeneration')==app.get('metadata',{}).get('generation')
                 and current_condition(app,'Ready'))
             detail=f"WebApp/{c['name']} reconciled owned Deployment"
+        elif kind=='min':
+            value=value_at(get(c['kind'],c['name']),c['path']);ok=isinstance(value,int) and value>=c['value'];detail=f"{c['kind']}/{c['name']} at least {c['value']}"
         elif kind=='node_file':
             if c['node'] not in ('cka-14d-control-plane','cka-14d-worker','cka-14d-worker2'):raise ValueError('Not a lab node')
             ok,_=run('docker','exec',c['node'],'test','-s',c['path']);detail=f"{c['path']} on {c['node']}"
