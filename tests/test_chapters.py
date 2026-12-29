@@ -259,3 +259,17 @@ def test_diagrams_come_from_the_official_docs():
                 pictures += 1
             assert text.count('![') == len(re.findall(r'!\[[^\]]+\]\([^)]+\)\n\nHình|!\[[^\]]+\]\([^)]+\)\n\n\*Hình', text)), path.name
     assert pictures >= 15
+
+
+def test_argv_check_accepts_the_same_command_through_a_shell():
+    check = {'checks': [{'type': 'argv', 'name': 'worker', 'equals': ['sleep', '3600']}]}
+
+    def run(container):
+        return lambda *a: (True, json.dumps({'spec': {'containers': [container]}}))
+
+    for container in ({'command': ['sh', '-c', 'sleep 3600']},
+                      {'command': ['/bin/sh', '-c'], 'args': ['sleep 3600']},
+                      {'command': ['bash'], 'args': ['-c', 'exec sleep 3600']}):
+        assert not check_task(check, 'cka-d21', run(container)), container
+    for script in ('echo config missing; exit 1', 'sleep 3600; exit 1', 'sleep 36', "sleep '3600"):
+        assert check_task(check, 'cka-d21', run({'command': ['sh', '-c', script]})), script

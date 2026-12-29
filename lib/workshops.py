@@ -6,6 +6,7 @@ verified kind lab; no learner-provided commands are evaluated by the console.
 from __future__ import annotations
 import json
 import os
+import shlex
 from pathlib import Path
 import shutil
 import subprocess
@@ -50,6 +51,17 @@ def is_ready(obj):
     if kind=='PersistentVolumeClaim':return status.get('phase')=='Bound'
     return False
 
+def unshell(argv):
+    """`sh -c "sleep 3600"` runs the same command as `sleep 3600`; grade them alike."""
+    if len(argv)!=3 or argv[0] not in ('sh','bash','/bin/sh','/bin/bash') or argv[1]!='-c':
+        return argv
+    try:
+        words=shlex.split(argv[2])
+    except ValueError:
+        return argv
+    return words[1:] if words[:1]==['exec'] else words
+
+
 def check_task(task,namespace,run,answers=ROOT/'answers'):
     """Return actionable failures. `run(*argv)` returns (success, stdout)."""
     cache={}
@@ -85,7 +97,7 @@ def check_task(task,namespace,run,answers=ROOT/'answers'):
                 and set(c.get('lines',[]))<={line.strip() for line in out.splitlines()})
         elif kind=='argv':
             container=(get('Pod',c['name']).get('spec',{}).get('containers') or [{}])[0]
-            ok=container.get('command',[])+container.get('args',[])==c['equals'];detail=f"Pod/{c['name']} runs {' '.join(c['equals'])}"
+            ok=unshell(container.get('command',[])+container.get('args',[]))==c['equals'];detail=f"Pod/{c['name']} runs {' '.join(c['equals'])}"
         elif kind=='auth':
             success,out=run('kubectl','-n',namespace,'auth','can-i',c['verb'],c['resource'],'--as',c.get('user') or f"system:serviceaccount:{namespace}:{c['sa']}")
             ok=(success and out.strip()=='yes') if c['allowed'] else (not success and out.strip()=='no');detail=f"{c.get('user') or c['sa']}: {c['verb']} {c['resource']}"
