@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191724">
 <title>CKA Lab — Kubernetes Practice Console</title>
-<link rel="stylesheet" href="/static/vendor/xterm.css"><link rel="stylesheet" href="/static/style.css">
-<script defer src="/static/vendor/xterm.js"></script><script defer src="/static/vendor/addon-fit.js"></script><script defer src="/static/app.js"></script>
+<link rel="stylesheet" href="/static/vendor/xterm.css"><link rel="stylesheet" href="/static/style.css" id="classicSheet"><link rel="stylesheet" href="/static/vscode.css" id="vscodeSheet" disabled>
+<script defer src="/static/vendor/xterm.js"></script><script defer src="/static/vendor/addon-fit.js"></script><script defer src="/static/app.js"></script><script defer src="/static/layout.js"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -12,7 +12,7 @@
 <a class="brand" href="/" aria-label="CKA Lab home"><span class="brand-icon">⎈</span><strong>CKA<span>LAB</span></strong></a>
 <button class="lab-picker" id="menuButton" aria-expanded="false" aria-controls="sidebar">☰ <span>Lab library</span> <span>⌄</span></button>
 <div class="lab-heading"><div class="breadcrumbs">KUBERNETES / <b id="breadcrumb">DAY 01</b></div><h1 id="dayHeading">Day 01 / Core Objects</h1><span id="daySubheading" class="sr-only"></span></div>
-<div class="top-right"><span class="environment-pill"><span class="live-dot" id="topDot"></span><span id="connectionText">Checking API</span></span><button class="btn primary" id="setupBtn">Start Lab</button><button class="btn end-lab" id="cleanupBtn">End lab</button><details class="lab-menu"><summary aria-label="Lab options">•••</summary><div class="menu-items"><button id="doctorBtn">Diagnose environment</button><button id="resetBtn">Reset this lab</button></div></details></div>
+<div class="top-right"><label class="layout-picker">Giao diện <select id="layoutSelect"><option value="classic">Gốc</option><option value="vscode">VS Code</option></select></label><span class="environment-pill"><span class="live-dot" id="topDot"></span><span id="connectionText">Checking API</span></span><button class="btn primary" id="setupBtn">Start Lab</button><button class="btn end-lab" id="cleanupBtn">End lab</button><details class="lab-menu"><summary aria-label="Lab options">•••</summary><div class="menu-items"><button id="doctorBtn">Diagnose environment</button><button id="resetBtn">Reset this lab</button></div></details></div>
 </header>
 <button class="drawer-backdrop hidden" id="drawerBackdrop" aria-label="Close lab library"></button>
 <aside class="sidebar" id="sidebar" aria-label="Lab library" inert>
@@ -20,6 +20,12 @@
 <button class="sidebar-link" id="navOverview">Lộ trình CKA <span>chương · bootcamp · topic labs</span></button><div class="day-list" id="dayList"></div>
 <div class="side-footer"><span class="dot" id="sidebarDot"></span><span id="sidebarState">Checking cluster…</span></div>
 </aside>
+<nav class="activitybar vs-only" aria-label="Views">
+<button class="activity active" id="explorerView" title="Explorer (Ctrl+B)"><svg viewBox="0 0 24 24"><path d="M14 3H7v14h12V8zM14 3v5h5M7 7H4v14h12v-4"/></svg></button>
+<button class="activity" id="testingView" title="Testing: check lab"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9V3M7.5 15h9"/></svg></button>
+<button class="activity" id="resourcesView" title="Cluster resources"><svg viewBox="0 0 24 24"><path d="M4 4h16v6H4zM4 14h16v6H4zM7 7h.01M7 17h.01"/></svg></button>
+<button class="activity" id="eventsView" title="Events"><svg viewBox="0 0 24 24"><path d="M12 3l9 17H3zM12 10v4M12 17h.01"/></svg></button>
+</nav>
 <div id="workspaceNotice" class="workspace-notice" role="status">Connecting to your local workspace…</div>
 <main class="workspace-grid" id="workspace">
 <section class="left-panel" aria-label="Lab instructions">
@@ -35,7 +41,7 @@
 </section>
 <div class="panel-divider" id="panelDivider" role="separator" aria-label="Resize instructions" aria-orientation="vertical" aria-valuemin="28" aria-valuemax="60" aria-valuenow="38" tabindex="0"><span></span></div>
 <section class="right-panel" aria-label="Kubernetes terminal">
-<div class="terminal-toolbar"><div class="terminal-tab"><span class="terminal-symbol">❯_</span> Terminal <span class="terminal-live" id="terminalState">DISCONNECTED</span></div><div class="term-actions"><button id="decreaseFont" aria-label="Decrease terminal font size" title="Smaller text">A−</button><button id="increaseFont" aria-label="Increase terminal font size" title="Larger text">A+</button><span class="toolbar-divider"></span><button id="clearTerminal" aria-label="Clear terminal" title="Clear terminal">⌫</button><button id="restartTerminal" aria-label="Reconnect terminal" title="Reconnect terminal">↻</button><button id="focusTerminal" aria-label="Expand terminal" aria-pressed="false" title="Expand terminal">⛶</button></div></div>
+<div class="terminal-toolbar"><button class="view-tab active vs-only" id="terminalTab">TERMINAL</button><button class="view-tab vs-only" id="outputTab">OUTPUT</button><div class="terminal-tab"><span class="terminal-symbol">❯_</span> Terminal <span class="terminal-live" id="terminalState">DISCONNECTED</span></div><div class="term-actions"><button id="decreaseFont" aria-label="Decrease terminal font size" title="Smaller text">A−</button><button id="increaseFont" aria-label="Increase terminal font size" title="Larger text">A+</button><span class="toolbar-divider"></span><button id="clearTerminal" aria-label="Clear terminal" title="Clear terminal">⌫</button><button id="restartTerminal" aria-label="Reconnect terminal" title="Reconnect terminal">↻</button><button id="focusTerminal" aria-label="Expand terminal" aria-pressed="false" title="Expand terminal">⛶</button><button class="vs-only" id="closePanel" aria-label="Hide panel" title="Hide panel (Ctrl+`)">✕</button></div></div>
 <div class="terminal-context"><span class="context-dot"></span><span id="terminalContext">kind-cka-14d · cka-d01</span><span class="shell-label">BASH</span></div>
 <div id="terminal" aria-label="Interactive local Kubernetes terminal"></div>
 <div id="fallback" class="hidden"><div id="fallbackOutput" class="fallback-output">Terminal connecting…</div><div class="fallback-input"><span>$</span><input id="fallbackCommand" spellcheck="false" autocomplete="off" placeholder="Type a shell command and press Enter" /></div><small>Terminal assets could not load. Reload to restore the interactive terminal.</small></div>
@@ -45,6 +51,7 @@
 <footer class="statusbar"><span><span class="statusbar-label">CLUSTER</span> <b id="metricCluster">—</b><span id="metricClusterDesc" class="sr-only"></span></span><span><b id="metricNodes">—</b> nodes <span id="metricNodesDesc" class="sr-only"></span></span><span><b id="metricPods">—</b> pods <span id="metricPodsDesc" class="sr-only"></span></span><span class="statusbar-end">CKA PRACTICE <span id="curriculumSummary">Loading curriculum…</span></span></footer>
 </div>
 <div id="toastArea" aria-live="polite"></div>
+<div class="quick-pick-layer vs-only hidden" id="quickPick"><div class="quick-pick"><input id="pickInput" type="text" placeholder="Gõ số bài, chương hoặc tên lab (ví dụ: 1.3, storage)" autocomplete="off" spellcheck="false"><div id="pickList"></div></div></div>
 <div class="modal-shade hidden" id="jobModal" role="dialog" aria-modal="true" aria-labelledby="jobTitle"><div class="job-dialog"><div class="job-header"><div><div class="job-caption">LAB ACTION</div><h3 id="jobTitle">Preparing your lab</h3></div><button class="modal-close" id="closeJob" aria-label="Close action log">✕</button></div><pre id="jobOutput">Starting…</pre><div class="job-footer"><span id="jobState"><span class="spinner"></span> Running…</span><button class="btn" id="jobDone" disabled>Close</button></div></div></div>
 <div class="modal-shade hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle"><div class="confirm-dialog"><h3 id="confirmTitle">Reset this lab?</h3><p id="confirmDescription">This will erase existing resources in this day's namespace.</p><div class="confirm-actions"><button id="cancelConfirm" class="btn">Cancel</button><button id="acceptConfirm" class="btn danger">Continue</button></div></div></div>
 </body>

@@ -14,9 +14,14 @@ function exerciseLabel(id){return isChapter()?`${daySpec(state.day).chapter}.${i
 function passedCount(day){return Object.keys(state.progress).filter(id=>id.startsWith(pad(day)+'.')).length;}
 async function refreshProgress(){try{state.progress=(await request('/api/progress')).passed||{};}catch(error){toast(`Could not load progress: ${error.message}`,true);return;}renderDayNav();if(state.markdown)renderTasks();}
 function renderKnowledge(task){const html=task&&state.knowledge[task.id];$('knowledgeLabel').textContent=task?`${exerciseLabel(task.id)} · ${task.title}`:'';$('knowledgeBody').innerHTML=html||'<div class="empty-message">Bài này chưa có phần kiến thức.</div>';document.querySelector('[data-left-tab="knowledge"]').classList.toggle('hidden',!Object.keys(state.knowledge).length);}
-function toggleLibrary(open){const wasOpen=$('sidebar').classList.contains('open');$('sidebar').classList.toggle('open',open);$('sidebar').inert=!open;$('drawerBackdrop').classList.toggle('hidden',!open);$('menuButton').setAttribute('aria-expanded',String(open));if(open)$('closeLibrary').focus();else if(wasOpen)$('menuButton').focus();}
+function toggleLibrary(open){if(vscodeLayout()){$('sidebar').inert=false;$('sidebar').classList.remove('open');$('drawerBackdrop').classList.add('hidden');return;}const wasOpen=$('sidebar').classList.contains('open');$('sidebar').classList.toggle('open',open);$('sidebar').inert=!open;$('drawerBackdrop').classList.toggle('hidden',!open);$('menuButton').setAttribute('aria-expanded',String(open));if(open)$('closeLibrary').focus();else if(wasOpen)$('menuButton').focus();}
 function chooseQuestion(index){const count=tasksFromMarkdown(state.markdown).length;if(!count)return;const previous=ns();workspace.questions[state.day]=Math.max(0,Math.min(count-1,index));showTab('tasks');renderTasks();$('questionScroll').scrollTop=0;$('knowledgePanel').scrollTop=0;$('namespaceLabel').textContent=`Namespace: ${ns()}`;if(previous!==ns()){state.resources=null;refreshResources();}}
 function resizePanels(width){workspace.width=Math.max(28,Math.min(60,width));document.documentElement.style.setProperty('--question-width',workspace.width+'%');$('panelDivider').setAttribute('aria-valuenow',String(Math.round(workspace.width)));}
+function vscodeLayout(){return document.documentElement.dataset.layout==='vscode';}
+function terminalLook(){return vscodeLayout()
+  ?{fontFamily:'"Cascadia Code", Consolas, "Liberation Mono", monospace',theme:{background:'#181818',foreground:'#cccccc',cursor:'#aeafad',selectionBackground:'#264f78',black:'#000000',red:'#f48771',green:'#89d185',yellow:'#dcdcaa',blue:'#569cd6',magenta:'#c586c0',cyan:'#4ec9b0',white:'#cccccc'}}
+  :{fontFamily:'Consolas, "Liberation Mono", monospace',theme:{background:'#16151e',foreground:'#ded7e8',cursor:'#ba9dea',selectionBackground:'#57416d',black:'#10182a',red:'#f17e90',green:'#62d5a3',yellow:'#dbbf78',blue:'#7eaefc',magenta:'#bca9ff',cyan:'#59d4e7',white:'#e6eefc'}};}
+function resizePanel(height){const max=$('workspace').clientHeight-120;document.documentElement.style.setProperty('--panel-height',Math.max(120,Math.min(max,height))+'px');fitTerminal();}
 function changeFont(delta){workspace.font=Math.max(10,Math.min(22,workspace.font+delta));if(state.term){state.term.options.fontSize=workspace.font;fitTerminal();}}
 function focusTerminal(expand){document.body.classList.toggle('terminal-focus',expand);$('focusTerminal').setAttribute('aria-pressed',String(expand));$('focusTerminal').setAttribute('aria-label',expand?'Restore split view':'Expand terminal');if(expand)state.term?.focus();}
 const escapeHTML = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -33,7 +38,7 @@ function renderTasks(){
   $('previousQuestion').disabled=!list.length;$('nextQuestion').disabled=!list.length;$('flagQuestion').disabled=!list.length;
   if(!list.length){$('taskList').innerHTML='<div class="empty-message">No tasks available for this day.</div>';$('questionNav').innerHTML='';$('questionCount').textContent='—';renderProgress();return;}
   const i=Math.max(0,Math.min(list.length-1,workspace.questions[state.day]||0)),task=list[i],result=checks[i+1],flagged=!!workspace.flags[`${state.day}:${task.id}`];renderKnowledge(task);
-  $('questionNav').innerHTML=list.map((t,n)=>{const mark=!!workspace.flags[`${state.day}:${t.id}`],status=checks[n+1],earned=!!state.progress[t.id];return `<button class="question-number ${earned?'earned':''} ${n===i?'active':''} ${status?status.toLowerCase():''} ${mark?'flagged':''}" data-question="${n}" aria-label="Question ${n+1}${status?', '+status:''}${earned?', đã đạt trước đó':''}${mark?', marked for review':''}" ${n===i?'aria-current="step"':''}>${n+1}</button>`}).join('');
+  $('questionNav').innerHTML=list.map((t,n)=>{const mark=!!workspace.flags[`${state.day}:${t.id}`],status=checks[n+1],earned=!!state.progress[t.id];return `<button class="question-number ${earned?'earned':''} ${n===i?'active':''} ${status?status.toLowerCase():''} ${mark?'flagged':''}" data-question="${n}" aria-label="Question ${n+1}${status?', '+status:''}${earned?', đã đạt trước đó':''}${mark?', marked for review':''}" ${n===i?'aria-current="step"':''}><span class="q-num">${n+1}</span><span class="q-title">${escapeHTML(exerciseLabel(t.id))} ${escapeHTML(t.title)}</span></button>`}).join('');
   $('questionLabel').textContent='QUESTION '+String(i+1).padStart(2,'0');$('questionCount').textContent=`${i+1} of ${list.length}`;
   $('previousQuestion').disabled=i===0;$('nextQuestion').disabled=i===list.length-1;
   $('flagQuestion').setAttribute('aria-pressed',String(flagged));$('flagQuestion').textContent=flagged?'⚑ Marked for review':'⚑ Mark for review';
@@ -177,7 +182,7 @@ function connectTerminal(){
   $('fallbackCommand').disabled=true;
   let term=null;
   if(hasXterm){
-    term=new window.Terminal({disableStdin:true,cursorBlink:false,fontFamily:'Consolas, "Liberation Mono", monospace',fontSize:workspace.font,lineHeight:1.45,theme:{background:'#16151e',foreground:'#ded7e8',cursor:'#ba9dea',selectionBackground:'#57416d',black:'#10182a',red:'#f17e90',green:'#62d5a3',yellow:'#dbbf78',blue:'#7eaefc',magenta:'#bca9ff',cyan:'#59d4e7',white:'#e6eefc'}});
+    term=new window.Terminal({disableStdin:true,cursorBlink:false,fontFamily:terminalLook().fontFamily,fontSize:workspace.font,lineHeight:1.45,theme:terminalLook().theme});
     state.term=term;state.fit=new window.FitAddon.FitAddon();term.loadAddon(state.fit);term.open(terminalEl);state.fit.fit();
     term.writeln('\x1b[36mStarting your lab terminal...\x1b[0m');
     term.onData(data=>{
@@ -230,10 +235,10 @@ function registerWorkspaceEvents(){
   document.querySelector('.menu-items').addEventListener('click',()=>{document.querySelector('.lab-menu').open=false;});
   const divider=$('panelDivider');
   divider.onpointerdown=e=>{if(e.button!==0)return;divider.setPointerCapture(e.pointerId);document.body.classList.add('resizing');};
-  divider.onpointermove=e=>{if(!divider.hasPointerCapture(e.pointerId))return;const rect=$('workspace').getBoundingClientRect();resizePanels((e.clientX-rect.left)/rect.width*100);};
+  divider.onpointermove=e=>{if(!divider.hasPointerCapture(e.pointerId))return;const rect=$('workspace').getBoundingClientRect();if(vscodeLayout()){resizePanel(rect.bottom-e.clientY);return;}resizePanels((e.clientX-rect.left)/rect.width*100);};
   divider.onpointerup=e=>{if(divider.hasPointerCapture(e.pointerId))divider.releasePointerCapture(e.pointerId);document.body.classList.remove('resizing');};
   divider.onlostpointercapture=()=>document.body.classList.remove('resizing');
-  divider.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home'].includes(e.key)){e.preventDefault();resizePanels(e.key==='Home'?38:workspace.width+(e.key==='ArrowLeft'?-2:2));}};
+  divider.onkeydown=e=>{if(vscodeLayout()){if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();resizePanel(document.querySelector('.right-panel').clientHeight+(e.key==='ArrowUp'?20:-20));}return;}if(['ArrowLeft','ArrowRight','Home'].includes(e.key)){e.preventDefault();resizePanels(e.key==='Home'?38:workspace.width+(e.key==='ArrowLeft'?-2:2));}};
 }
 async function main(){
   // Clear progress saved by older versions; lab sessions are disposable.

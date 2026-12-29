@@ -26,7 +26,7 @@ cd CKA-KIT
 docker compose up --build        # or ./start.sh on Linux/macOS/WSL
 ```
 
-Open **http://127.0.0.1:8765**. The console opens on Chương 1. Press **Create cluster & start** (first time only, ~3–5 minutes), then **Start Lab**.
+Open **http://127.0.0.1:8765**. The **Giao diện** menu in the top bar switches between the original layout and a code-editor one (explorer, tabs, bottom terminal, `Ctrl+P` quick open); the browser remembers it. The console opens on Chương 1. Press **Create cluster & start** (first time only, ~3–5 minutes), then **Start Lab**.
 
 ## Chapters: the zero-to-hero path
 
