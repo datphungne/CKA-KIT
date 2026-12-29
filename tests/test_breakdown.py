@@ -29,19 +29,19 @@ def test_each_requirement_of_a_resource_is_reported_separately(tmp_path):
            'spec': {'containers': [{'image': 'nginx:1.27', 'env': [{'name': 'MODE', 'value': 'live'}]}]},
            'status': {'phase': 'Running', 'containerStatuses': [{'ready': True}]}}
     assert report(API, pod, tmp_path) == [
-        (True, 'Pod api: exists'), (True, 'Pod api: label tier'), (False, 'Pod api: image'),
+        (True, 'Pod api: exists'), (True, 'Pod api: label tier'), (False, 'Pod api: image — now nginx:1.27'),
         (True, 'Pod api: env MODE'), (True, 'Pod api: Ready')]
 
 
 def test_a_missing_object_is_one_line(tmp_path):
-    assert report(API, None, tmp_path) == [(False, 'Pod api: exists')]
+    assert report(API, None, tmp_path) == [(False, 'Pod api: exists — not created')]
 
 
 def test_answer_files_are_reported_without_giving_the_answer(tmp_path):
     task = {'checks': [{'type': 'file', 'name': 'image.txt', 'contains': ['httpd:2.4']}]}
-    assert report(task, None, tmp_path) == [(False, 'answers/image.txt: exists')]
+    assert report(task, None, tmp_path) == [(False, 'answers/image.txt: exists — file not created')]
     (tmp_path / 'image.txt').write_text('nginx')
-    assert report(task, None, tmp_path) == [(True, 'answers/image.txt: exists'), (False, 'answers/image.txt: content')]
+    assert report(task, None, tmp_path) == [(True, 'answers/image.txt: exists'), (False, 'answers/image.txt: content — not what the task asks for')]
 
 
 @pytest.mark.skipif(not shutil.which('node'), reason='node not installed')
@@ -55,3 +55,14 @@ def test_the_console_groups_requirements_under_their_exercise():
     assert json.loads(out.stdout) == {
         'results': {'11': 'FAIL', '1': 'PASS'},
         'details': {'11': [{'ok': True, 'label': 'a'}, {'ok': False, 'label': 'b'}], '1': [{'ok': True, 'label': 'c'}]}}, out.stderr
+
+
+def test_a_miss_says_what_the_cluster_shows_instead(tmp_path):
+    pod = {'kind': 'Pod', 'metadata': {},
+           'spec': {'containers': [{'image': 'httpd:2.4', 'env': [{'name': 'Mode', 'value': 'live'}]}]},
+           'status': {'phase': 'Pending', 'containerStatuses': [
+               {'ready': False, 'state': {'waiting': {'reason': 'ImagePullBackOff'}}}]}}
+    missed = [label for passed, label in report(API, pod, tmp_path) if not passed]
+    assert missed == ['Pod api: label tier — not set',
+                      'Pod api: env MODE — not set (found: Mode)',
+                      'Pod api: Ready — ImagePullBackOff']

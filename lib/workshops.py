@@ -78,26 +78,63 @@ def leaves(expected,path=()):
         yield ' '.join(words) or 'spec',expected
 
 
+def found(part,current):
+    """The cluster's value for the one requirement described by `part`."""
+    if isinstance(part,dict):
+        key,value=next(iter(part.items()))
+        if not isinstance(current,dict) or key not in current:return 'not set'
+        return found(value,current[key])
+    if isinstance(part,list) and part and isinstance(part[0],dict):
+        items=[v for v in current if isinstance(v,dict)] if isinstance(current,list) else []
+        wanted=part[0]
+        if set(wanted)=={'name','value'}:
+            for item in items:
+                if item.get('name')==wanted['name']:return f"now {item.get('value','')}"
+            names=', '.join(str(v.get('name')) for v in items)
+            return f'not set (found: {names})' if names else 'not set'
+        return found(wanted,items[0]) if items else 'not set'
+    return f'now {current}'
+
+
+def not_ready(obj):
+    for status in obj.get('status',{}).get('containerStatuses',[]):
+        for state in ('waiting','terminated'):
+            reason=status.get('state',{}).get(state,{}).get('reason')
+            if reason:return reason
+    if obj.get('kind') in ('Deployment','StatefulSet'):
+        return f"{obj.get('status',{}).get('readyReplicas',0)}/{obj.get('spec',{}).get('replicas',1)} replicas ready"
+    return obj.get('status',{}).get('phase') or 'not ready yet'
+
+
+def because(label,why):
+    """One line per requirement: the console reads the report line by line."""
+    return f"{label} — {' '.join(str(why).split())[:80]}"
+
+
 def requirements(c,current,ok,answers):
     """(passed, label) rows for one check. Labels name what is checked, never the expected value."""
     kind=c['type']
     if kind in ('resource','ready','field','missing_field'):
         who=f"{c['kind']} {c['name']}: "
-        if not current:return [(False,who+'exists')]
+        if not current:return [(False,because(who+'exists','not created'))]
         rows=[(True,who+'exists')]
         if kind=='resource':
-            rows+=[(subset(part,current),who+label) for label,part in leaves(c['expected'])]
+            for label,part in leaves(c['expected']):
+                met=subset(part,current)
+                rows.append((met,who+label if met else because(who+label,found(part,current))))
             if not ok and all(passed for passed,_ in rows):rows.append((False,who+'configuration'))
-        elif kind=='ready':rows.append((ok,who+'Ready'))
+        elif kind=='ready':rows.append((ok,who+'Ready' if ok else because(who+'Ready',not_ready(current))))
         else:
             path=[str(p) for p in c['path'] if p not in ('spec','metadata')]
             if path[:1]==['labels']:path[0]='label'
-            rows.append((ok,who+' '.join(path)+(' removed' if kind=='missing_field' else '')))
+            label=who+' '.join(path)+(' removed' if kind=='missing_field' else '')
+            now=value_at(current,c['path'])
+            rows.append((ok,label if ok else because(label,'not set' if now is None else f'now {now}')))
         return rows
     if kind=='file':
         name=f"answers/{c['name']}: "
-        if not (answers/c['name']).is_file():return [(False,name+'exists')]
-        return [(True,name+'exists'),(ok,name+'content')]
+        if not (answers/c['name']).is_file():return [(False,because(name+'exists','file not created'))]
+        return [(True,name+'exists'),(ok,name+'content' if ok else because(name+'content','not what the task asks for'))]
     text={'exec':lambda:f"Pod {c['pod']}: command inside returns the expected output",
           'logs':lambda:f"{c['kind']} {c['name']}: logs",
           'argv':lambda:f"Pod {c['name']}: command",
