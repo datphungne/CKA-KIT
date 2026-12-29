@@ -62,7 +62,50 @@ def unshell(argv):
     return words[1:] if words[:1]==['exec'] else words
 
 
-def check_task(task,namespace,run,answers=ROOT/'answers'):
+def leaves(expected,path=()):
+    """Split an expected object into one (label, partial object) pair per requirement."""
+    if isinstance(expected,dict):
+        for key,value in expected.items():
+            for label,part in leaves(value,path+(key,)):yield label,{key:part}
+    elif isinstance(expected,list) and expected and all(isinstance(v,dict) for v in expected):
+        for item in expected:
+            if path[-1:]==('env',):yield f"env {item.get('name')}",[item]
+            else:
+                for label,part in leaves(item,path):yield label,[part]
+    else:
+        words=[w for w in path if w not in ('spec','metadata','template','containers')]
+        if words[:1]==['labels']:words=['label',*words[1:]]
+        yield ' '.join(words) or 'spec',expected
+
+
+def requirements(c,current,ok,answers):
+    """(passed, label) rows for one check. Labels name what is checked, never the expected value."""
+    kind=c['type']
+    if kind in ('resource','ready','field','missing_field'):
+        who=f"{c['kind']} {c['name']}: "
+        if not current:return [(False,who+'exists')]
+        rows=[(True,who+'exists')]
+        if kind=='resource':
+            rows+=[(subset(part,current),who+label) for label,part in leaves(c['expected'])]
+            if not ok and all(passed for passed,_ in rows):rows.append((False,who+'configuration'))
+        elif kind=='ready':rows.append((ok,who+'Ready'))
+        else:
+            path=[str(p) for p in c['path'] if p not in ('spec','metadata')]
+            if path[:1]==['labels']:path[0]='label'
+            rows.append((ok,who+' '.join(path)+(' removed' if kind=='missing_field' else '')))
+        return rows
+    if kind=='file':
+        name=f"answers/{c['name']}: "
+        if not (answers/c['name']).is_file():return [(False,name+'exists')]
+        return [(True,name+'exists'),(ok,name+'content')]
+    text={'exec':lambda:f"Pod {c['pod']}: command inside returns the expected output",
+          'logs':lambda:f"{c['kind']} {c['name']}: logs",
+          'argv':lambda:f"Pod {c['name']}: command",
+          'auth':lambda:f"{c.get('user') or c['sa']}: {'can' if c['allowed'] else 'cannot'} {c['verb']} {c['resource']}"}
+    return [(ok,text[kind]() if kind in text else None)]
+
+
+def check_task(task,namespace,run,answers=ROOT/'answers',report=None):
     """Return actionable failures. `run(*argv)` returns (success, stdout)."""
     cache={}
     def get(kind,name,ns=namespace):
@@ -78,7 +121,7 @@ def check_task(task,namespace,run,answers=ROOT/'answers'):
         return run(*args,'--',*c['args'])
     failures=[]
     for c in task['checks']:
-        kind=c['type'];ok=False;detail=kind
+        kind=c['type'];ok=False;detail=kind;current=None
         if kind in ('resource','ready','field','missing_field'):
             where=c.get('namespace',namespace)
             if where!=namespace and not where.startswith(namespace+'-'):raise ValueError('Check outside the lab namespaces')
@@ -169,6 +212,10 @@ def check_task(task,namespace,run,answers=ROOT/'answers'):
             detail=f"blocked HTTP: {c['pod']} -> {c['host']}"
         else:raise ValueError(f'Unknown workshop check: {kind}')
         if not ok:failures.append(detail)
+        if report is not None:
+            for passed,label in requirements(c,current,ok,answers):
+                row=(passed,label or detail)
+                if row not in report:report.append(row)
     return failures
 
 
@@ -181,8 +228,9 @@ def current_condition(obj,condition):
 def grade_task(task,namespace,run):
     from session_files import answer_root
     day=int(namespace.removeprefix('cka-d').split('-')[0])
-    failures=check_task(task,namespace,run,answer_root(day))
-    for detail in failures[:4]:print(f'    [DETAIL] {detail}')
+    rows=[]
+    failures=check_task(task,namespace,run,answer_root(day),report=rows)
+    for passed,label in rows:print(f"    [{'OK' if passed else 'MISS'}] {label}")
     return not failures
 
 def clear_answers(day):

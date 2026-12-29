@@ -45,7 +45,7 @@ Open **http://127.0.0.1:8765**. The **Giao diện** menu in the top bar switches
 
 Take them in order. Each exercise has a **Kiến thức** tab beside **Task**, with commands, common mistakes, exam tips and links to the documentation you may open during the exam. Every exercise is graded automatically, and each chapter ends with a challenge.
 
-Exercises that pass **Check lab** are recorded in `answers/progress.json` (the `cka-kit-answers` volume). They survive reloads and **End lab**; your workspace files do not. `docker compose down -v` erases progress too.
+After **Check lab**, chapter exercises and workshop tasks list each requirement with ✓ or ✗. Exercises that pass **Check lab** are recorded in `answers/progress.json` (the `cka-kit-answers` volume). They survive reloads and **End lab**; your workspace files do not. `docker compose down -v` erases progress too.
 
 Not included yet: mock exams for the chapter path. The practice days below contain three.
 

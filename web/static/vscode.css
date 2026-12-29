@@ -177,3 +177,4 @@ body.resizing{cursor:row-resize;user-select:none}
 @media(max-width:760px){.app-shell{grid-template-columns:48px 0 minmax(0,1fr)}}
 #jobModal{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;padding:0;background:var(--chrome)}
 .layout-picker select{font-size:12px}.statusbar{padding-left:10px}
+.check-list{list-style:none;margin:10px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:6px;font-size:12px;line-height:1.8}.check-list .ok{color:var(--green)}.check-list .miss{color:var(--red);font-weight:600}
